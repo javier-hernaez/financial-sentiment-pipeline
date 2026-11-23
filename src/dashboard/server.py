@@ -1,6 +1,7 @@
 """Market Intelligence API: application assembly and server entrypoint."""
 
 import argparse
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -15,7 +16,7 @@ from .. import __version__
 from ..configs.log_setup import configure_logging
 from ..configs.settings import INSECURE_DEFAULT_SECRET, settings
 from ..storage import MarketWarehouse
-from . import routes_admin, routes_public
+from . import routes_admin, routes_public, scheduler
 from .jobs import pipeline_jobs
 from .nlp_service import prewarm_in_background
 
@@ -42,7 +43,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         logger.warning("Marked %d runs interrupted by the last shutdown as failed", interrupted)
 
     prewarm_in_background()
+    schedule = None
+    if settings.schedule_minutes:
+        schedule = asyncio.create_task(scheduler.run_forever(settings.schedule_minutes), name="pipeline-schedule")
     yield
+    if schedule is not None:
+        schedule.cancel()
+        await asyncio.gather(schedule, return_exceptions=True)
     await pipeline_jobs.shutdown()
     MarketWarehouse.close_all_shared()
 
