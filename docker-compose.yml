@@ -13,6 +13,8 @@
     environment:
       - PYTHONUNBUFFERED=1
       - APP_ENV=production
+      # Full pipeline for every asset once an hour
+      - PIPELINE_SCHEDULE_MINUTES=60
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
