@@ -42,6 +42,12 @@ export function stageLabel(stage: string, t: (es: string, en: string) => string)
   return stage === 'full' ? t('Completa', 'Full') : stage.charAt(0).toUpperCase() + stage.slice(1);
 }
 
+export function triggerLabel(triggeredBy: string, t: (es: string, en: string) => string) {
+  if (triggeredBy === 'api') return t('desde la web', 'from the web');
+  if (triggeredBy === 'schedule') return t('programada', 'scheduled');
+  return t('desde la CLI', 'from the CLI');
+}
+
 /** Stages run one after another, so each bar starts where the previous one ended. */
 export function RunSummary({ run }: { run: PipelineRun }) {
   const { t, locale } = useLocale();
@@ -57,7 +63,7 @@ export function RunSummary({ run }: { run: PipelineRun }) {
           {stageLabel(run.stage, t)} · {assetShort(run.symbol)} · {run.hours} h
         </span>
         <span title={dateTime(run.started_at, locale)}>
-          {relative(run.started_at, locale)} · {run.triggered_by === 'api' ? t('desde la web', 'from the web') : t('desde la CLI', 'from the CLI')}
+          {relative(run.started_at, locale)} · {triggerLabel(run.triggered_by, t)}
         </span>
       </p>
 

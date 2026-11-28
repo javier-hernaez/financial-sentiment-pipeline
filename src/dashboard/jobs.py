@@ -30,25 +30,27 @@ class PipelineJobs:
 
     @staticmethod
     def _prepare(
-        stage: str, symbol: str, hours: int, include_social: bool
+        stage: str, symbol: str, hours: int, include_social: bool, triggered_by: str
     ) -> tuple[MarketIntelligencePipeline, dict[str, Any]]:
         pipeline = MarketIntelligencePipeline(
             symbol=symbol, hours=hours, nlp_provider=get_nlp_engine, include_social=include_social
         )
         try:
-            return pipeline, pipeline.begin_run(stage, triggered_by="api")
+            return pipeline, pipeline.begin_run(stage, triggered_by=triggered_by)
         except BaseException:
             pipeline.close()
             raise
 
-    async def start(self, stage: str, symbol: str, hours: int, include_social: bool = True) -> dict[str, Any]:
+    async def start(
+        self, stage: str, symbol: str, hours: int, include_social: bool = True, triggered_by: str = "api"
+    ) -> dict[str, Any]:
         """Records the run and launches it. Its row exists by the time this returns, so it can be polled."""
         if self._busy:
             raise PipelineBusyError
         # Taken before the first await: nothing can slip in between the check and this line
         self._busy = True
         try:
-            pipeline, run = await asyncio.to_thread(self._prepare, stage, symbol, hours, include_social)
+            pipeline, run = await asyncio.to_thread(self._prepare, stage, symbol, hours, include_social, triggered_by)
         except BaseException:
             self._busy = False
             raise

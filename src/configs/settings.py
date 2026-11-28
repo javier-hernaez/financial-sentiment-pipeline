@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     default_interval: str = Field(default="1h", alias="DEFAULT_INTERVAL")
     supported_assets: list[str] = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
 
+    # Unattended runs: every N minutes the API runs the full pipeline for every supported asset. 0 turns it off.
+    schedule_minutes: int = Field(default=0, ge=0, alias="PIPELINE_SCHEDULE_MINUTES")
+    schedule_hours: int = Field(default=24, ge=1, le=500, alias="PIPELINE_SCHEDULE_HOURS")
+
     # Public repository, used to report the latest CI run on the project page
     github_repo: str = Field(default="javier-hernaez/financial-sentiment-pipeline", alias="GITHUB_REPO")
     github_branch: str = Field(default="main", alias="GITHUB_BRANCH")
