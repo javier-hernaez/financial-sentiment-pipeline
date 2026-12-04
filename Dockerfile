@@ -16,7 +16,7 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Stage 2: runtime image (Python API + FinBERT + Node binary for the frontend)
 # ---------------------------------------------------------------------------
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
