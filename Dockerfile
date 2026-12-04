@@ -2,7 +2,7 @@
 # Stage 1: build the Next.js frontend as a self-contained "standalone" server.
 # Only the traced runtime files end up in the final image (no npm, no full node_modules).
 # ---------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS frontend-builder
+FROM node:25-bookworm-slim AS frontend-builder
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_STANDALONE=1
