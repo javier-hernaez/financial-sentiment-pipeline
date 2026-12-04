@@ -132,7 +132,7 @@ function RunPanel() {
         )}
       </Button>
       {!busy && latestEvent?.tone === 'bad' && (
-        <p role="alert" className="mt-2 break-words text-xs text-bad">{latestEvent.text}</p>
+        <p role="alert" className="mt-2 wrap-break-word text-xs text-bad">{latestEvent.text}</p>
       )}
 
       <div className="mt-5">

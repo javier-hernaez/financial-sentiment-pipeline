@@ -107,7 +107,7 @@ export function RunProgress({ stage, symbol, hours, run, active, since }: { stag
         })}
       </ol>
 
-      {failed && run?.error && <p className="mt-2 break-words font-mono text-xs text-bad">{run.error}</p>}
+      {failed && run?.error && <p className="mt-2 wrap-break-word font-mono text-xs text-bad">{run.error}</p>}
     </div>
   );
 }

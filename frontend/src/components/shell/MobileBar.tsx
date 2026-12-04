@@ -42,7 +42,7 @@ export function MobileTabBar() {
     <>
       {moreOpen && (
         <div className="fixed inset-0 z-30 lg:hidden" role="dialog" aria-modal="true" aria-label={t('Más secciones', 'More sections')}>
-          <button type="button" aria-label={t('Cerrar', 'Close')} className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMoreOpen(false)} />
+          <button type="button" aria-label={t('Cerrar', 'Close')} className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMoreOpen(false)} />
           <div ref={sheetRef} className="absolute inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] rounded-2xl border border-rule bg-surface p-3">
             <div className="mb-1 flex items-center justify-between pl-2">
               <p className="font-semibold tracking-[-0.02em]">{t('Más', 'More')}</p>

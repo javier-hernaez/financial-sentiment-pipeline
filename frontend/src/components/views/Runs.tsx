@@ -35,7 +35,7 @@ function History({ runs }: { runs: PipelineRun[] }) {
                 {dateTime(r.started_at, locale)}
                 <span className="block text-xs text-ink-3 lg:hidden">{relative(r.started_at, locale)}</span>
               </span>
-              <span className="text-right lg:order-none lg:text-left">
+              <span className="text-right lg:order-0 lg:text-left">
                 <RunStatus status={r.status} />
               </span>
               <span className="text-ink-2">

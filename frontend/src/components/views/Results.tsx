@@ -113,7 +113,7 @@ function Headlines({ asset }: { asset: string }) {
           const mark = score > 0.15 ? 'bg-pos' : score < -0.15 ? 'bg-neg' : 'bg-ink-3';
           return (
             <li key={String(r.post_id)} className="grid gap-1 py-3 sm:grid-cols-[92px_1fr] sm:gap-4">
-              <p className="order-2 flex items-center gap-1.5 text-[13px] sm:order-none sm:items-start">
+              <p className="order-2 flex items-center gap-1.5 text-[13px] sm:order-0 sm:items-start">
                 <i aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 rounded-full sm:mt-1.5 ${mark}`} />
                 <span>
                   <b className="font-semibold">{signed(score, locale, 2)}</b>
