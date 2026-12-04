@@ -68,7 +68,7 @@ export function RunSummary({ run }: { run: PipelineRun }) {
       </p>
 
       {run.status === 'failed' && run.error && (
-        <p className="mb-3 break-words rounded-lg bg-sunken px-3 py-2 font-mono text-xs text-bad">{run.error}</p>
+        <p className="mb-3 wrap-break-word rounded-lg bg-sunken px-3 py-2 font-mono text-xs text-bad">{run.error}</p>
       )}
 
       {rows.length > 0 && (
@@ -89,7 +89,7 @@ export function RunSummary({ run }: { run: PipelineRun }) {
                   <td className="w-full py-2.5 pr-3 text-ink-2">
                     {r.did}
                     <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken" title={`${r.label}: ${seconds(r.secs, locale)}`}>
-                      <div className="absolute inset-y-0 min-w-[3px] rounded-full bg-[var(--line)]" style={{ left: `${left}%`, width: `${(r.secs / total) * 100}%` }} />
+                      <div className="absolute inset-y-0 min-w-[3px] rounded-full bg-(--line)" style={{ left: `${left}%`, width: `${(r.secs / total) * 100}%` }} />
                     </div>
                   </td>
                   <td className="whitespace-nowrap py-2.5 text-right text-[13px]">{seconds(r.secs, locale)}</td>

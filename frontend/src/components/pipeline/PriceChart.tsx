@@ -25,7 +25,7 @@ export function PriceChart({ data }: { data: Point[] }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-[3]">
+      <div className="min-h-0 flex-3">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={margin} syncId="hero">
             <defs>

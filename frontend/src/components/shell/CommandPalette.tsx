@@ -46,7 +46,7 @@ function Palette() {
 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label={t('Ir a', 'Go to')}>
-      <button type="button" aria-label={t('Cerrar', 'Close')} className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPaletteOpen(false)} />
+      <button type="button" aria-label={t('Cerrar', 'Close')} className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setPaletteOpen(false)} />
       <div className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-rule bg-surface">
         <div className="flex items-center gap-2.5 border-b border-rule px-3.5">
           <IconSearch className="h-4 w-4 text-ink-3" />
@@ -62,7 +62,7 @@ function Palette() {
             }}
             placeholder={t('Sección o acción…', 'Section or action…')}
             aria-label={t('Buscar sección o acción', 'Search section or action')}
-            className="h-12 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3"
+            className="h-12 flex-1 bg-transparent text-base outline-hidden placeholder:text-ink-3"
           />
         </div>
         <ul className="max-h-[50vh] overflow-y-auto p-1.5" role="listbox">

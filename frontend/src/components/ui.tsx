@@ -156,7 +156,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rule bg-sunken px-3.5 py-3 text-sm">
       <span className="font-medium text-bad">{t('No se pudo cargar.', 'Could not load.')}</span>
-      <span className="min-w-0 flex-1 break-words text-ink-2">{message}</span>
+      <span className="min-w-0 flex-1 wrap-break-word text-ink-2">{message}</span>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
           <IconRefresh className="h-3.5 w-3.5" />
@@ -177,5 +177,5 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
 }
 
 export function Code({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-sunken px-1 py-px text-ink">{children}</code>;
+  return <code className="rounded-sm bg-sunken px-1 py-px text-ink">{children}</code>;
 }
