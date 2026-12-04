@@ -19,12 +19,23 @@ updates:
     groups:
       frontend:
         update-types: [minor, patch]
+    ignore:
+      # The image runs Node 24, so the Node types stay on that major.
+      - dependency-name: "@types/node"
+        versions: [">= 25"]
+      # typescript-eslint (used by eslint-config-next) does not support TypeScript 7 yet.
+      - dependency-name: typescript
+        versions: [">= 7"]
 
   - package-ecosystem: docker
     directory: /
     target-branch: develop
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      # Odd Node releases never get long-term support.
+      - dependency-name: node
+        versions: [">= 25, < 26", ">= 27, < 28", ">= 29, < 30"]
 
   - package-ecosystem: github-actions
     directory: /

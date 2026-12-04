@@ -46,7 +46,7 @@ function Shell() {
   }, [navigate, setPaletteOpen]);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col">
+    <div className="flex min-h-dvh flex-col">
       <TopNav />
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-3 px-3 pt-3 lg:gap-4 lg:px-6 lg:pt-5">
         {view === 'overview' && <Overview />}

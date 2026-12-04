@@ -26,7 +26,7 @@ function Node({ name, what, children }: { name: string; what?: React.ReactNode; 
   return (
     <div className="text-sm">
       <p className="break-all font-mono text-xs font-medium text-ink">{name}</p>
-      {what && <p className="mt-0.5 break-words text-xs text-ink-2">{what}</p>}
+      {what && <p className="mt-0.5 wrap-break-word text-xs text-ink-2">{what}</p>}
       {children && <div className="mt-1.5 grid gap-1 text-xs text-ink-2">{children}</div>}
     </div>
   );
