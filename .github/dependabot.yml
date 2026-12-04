@@ -1,0 +1,33 @@
+version: 2
+
+# Weekly pull requests against develop. The 7-day cooldown skips releases that are only a few days
+# old, which is when a broken or compromised version is most likely to be pulled back.
+updates:
+  - package-ecosystem: pip
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    groups:
+      frontend:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
