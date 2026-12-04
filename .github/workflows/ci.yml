@@ -51,7 +51,7 @@ jobs:
           pytest -m "not network" --cov=src --cov-report=term --cov-report=xml:coverage.xml --cov-report=html:htmlcov
 
       - name: Upload Coverage HTML Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: htmlcov/
@@ -144,7 +144,7 @@ jobs:
           twine check dist/*
 
       - name: Upload Distribution Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-packages
           path: dist/
