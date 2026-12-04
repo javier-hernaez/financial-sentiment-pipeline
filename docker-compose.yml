@@ -1,33 +1,24 @@
-﻿services:
+services:
   app:
     image: ghcr.io/javier-hernaez/financial-sentiment-pipeline:latest
     container_name: market_sentiment_app
     restart: unless-stopped
     ports:
-      # Expone tanto el puerto 3000 como el 7860 hacia el contenedor
-      - "3000:7860"
-      - "7860:7860"
+      # Loopback only: the public address goes through a Cloudflare tunnel to this port
+      - "127.0.0.1:3000:7860"
     volumes:
-      # Persistencia de la base de datos DuckDB y data lake local
+      # DuckDB warehouse and the Parquet lake survive container rebuilds
       - ./data:/app/data
     environment:
       - PYTHONUNBUFFERED=1
       - APP_ENV=production
       # Full pipeline for every asset once an hour
       - PIPELINE_SCHEDULE_MINUTES=60
+    # The container only writes to ./data and /tmp: no root filesystem writes, no capabilities
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     labels:
+      # Picked up by the host's Watchtower (started with --label-enable), which runs on its own
       - "com.centurylinklabs.watchtower.enable=true"
-
-  watchtower:
-    image: containrrr/watchtower
-    container_name: market_watchtower
-    restart: unless-stopped
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ~/.docker/config.json:/config.json:ro
-    environment:
-      - WATCHTOWER_POLL_INTERVAL=60
-      - WATCHTOWER_CLEANUP=true
-      - DOCKER_API_VERSION=1.44
-      - WATCHTOWER_LABEL_ENABLE=true
-    command: --interval 60 --cleanup --label-enable
