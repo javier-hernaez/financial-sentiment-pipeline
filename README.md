@@ -121,7 +121,7 @@ npm audit --omit=dev
 `requirements.lock` fija las versiones con las que pasan los tests. Tras cambiar `pyproject.toml` hay que regenerarlo:
 
 ```bash
-uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 -o requirements.lock
+uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
 ```
 
 ## Estructura
