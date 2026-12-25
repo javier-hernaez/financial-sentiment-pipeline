@@ -13,8 +13,8 @@ import polars as pl
 
 from ..analytics.quant_signals import QuantSignalsEngine
 from ..configs.settings import settings
-from ..extractors import BinanceKlinesExtractor, SocialRedditExtractor
-from ..extractors.social_reddit import is_news, normalize_title
+from ..extractors import BinanceKlinesExtractor, NewsExtractor
+from ..extractors.news import is_news, normalize_title
 from ..nlp import FinBERTEngine, TextCleaner
 from ..storage import BronzeDataLake, MarketWarehouse
 
@@ -62,7 +62,7 @@ class MarketIntelligencePipeline:
         self.lake = BronzeDataLake()
         self.warehouse = MarketWarehouse()
         self.binance_ext = BinanceKlinesExtractor(symbol=self.symbol)
-        self.social_ext = SocialRedditExtractor(lookback_hours=hours)
+        self.social_ext = NewsExtractor(lookback_hours=hours)
 
     @property
     def nlp_engine(self) -> FinBERTEngine:

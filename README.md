@@ -11,7 +11,7 @@ app_port: 7860
 
 [![CI](https://github.com/javier-hernaez/financial-sentiment-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/javier-hernaez/financial-sentiment-pipeline/actions/workflows/ci.yml)
 
-Proyecto personal de ingeniería de datos. Un pipeline ELT descarga velas horarias de Binance y titulares de Google News, RSS y Reddit, puntúa cada titular con FinBERT y deja en DuckDB una tabla por hora con el precio y el sentimiento de las noticias de esa hora.
+Proyecto personal de ingeniería de datos. Un pipeline ELT descarga velas horarias de Binance y titulares de Google News y RSS, puntúa cada titular con FinBERT y deja en DuckDB una tabla por hora con el precio y el sentimiento de las noticias de esa hora.
 
 Incluye una web desde la que cualquiera puede lanzar el pipeline, ver cómo avanza etapa por etapa y explorar las tablas que genera.
 
@@ -20,7 +20,7 @@ Incluye una web desde la que cualquiera puede lanzar el pipeline, ver cómo avan
 ```mermaid
 flowchart LR
     B[Binance] --> E
-    N[Google News, RSS, Reddit] --> E
+    N[Google News, RSS] --> E
     E[Extract<br/>asyncio + httpx] --> BZ[(Bronze<br/>Parquet)]
     BZ --> T[Transform<br/>Polars + FinBERT]
     T --> S[(Silver<br/>DuckDB)]
@@ -63,7 +63,7 @@ Si Next.js se expone sin un proxy inverso delante, un cliente puede falsear `X-F
 
 ## Limitaciones
 
-- Solo se puntúa el titular, no el cuerpo de la noticia.
+- Se puntúa el titular y, si el feed lo trae, el resumen; no el artículo completo.
 - El índice de miedo y codicia es un cálculo propio sobre el sentimiento de los titulares, no el índice que publican otros sitios.
 - No predice precios ni pretende hacerlo. El objetivo es el pipeline, no la señal.
 

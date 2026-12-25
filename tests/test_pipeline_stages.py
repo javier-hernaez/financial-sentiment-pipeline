@@ -8,7 +8,7 @@ import pytest
 
 from src.configs.settings import settings
 from src.extractors.binance import BinanceKlinesExtractor
-from src.extractors.social_reddit import SocialRedditExtractor
+from src.extractors.news import NewsExtractor
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 
 
@@ -48,7 +48,7 @@ def mock_pipeline_network(monkeypatch):
             ],
         ]
 
-    async def mock_social_extract(self, limit_per_sub=15):
+    async def mock_social_extract(self, limit_per_feed=15):
         return [
             {
                 "source": "reddit",
@@ -66,7 +66,7 @@ def mock_pipeline_network(monkeypatch):
         ]
 
     monkeypatch.setattr(BinanceKlinesExtractor, "fetch_json", mock_binance_fetch)
-    monkeypatch.setattr(SocialRedditExtractor, "extract", mock_social_extract)
+    monkeypatch.setattr(NewsExtractor, "extract", mock_social_extract)
 
 
 @pytest.mark.asyncio

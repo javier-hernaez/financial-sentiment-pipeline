@@ -21,12 +21,12 @@ export const DECISIONS: Decision[] = [
     es: {
       title: 'Bronze inmutable y particionado',
       short: 'Guardar el crudo permite cambiar la limpieza o el modelo y reprocesar sin depender de que la API devuelva lo mismo.',
-      long: 'Cada extracción se escribe tal cual en Parquet bajo year=/month=/day=, con un nombre de archivo con marca de tiempo, y nunca se modifica. La etapa transform, lanzada sola, relee las particiones recientes de Bronze: si cambio la limpieza o el modelo, reproceso sin volver a llamar a Binance ni a Reddit.',
+      long: 'Cada extracción se escribe tal cual en Parquet bajo year=/month=/day=, con un nombre de archivo con marca de tiempo, y nunca se modifica. La etapa transform, lanzada sola, relee las particiones recientes de Bronze: si cambio la limpieza o el modelo, reproceso sin volver a llamar a Binance ni a las fuentes de noticias.',
     },
     en: {
       title: 'Immutable, partitioned Bronze',
       short: 'Keeping the raw data lets me change cleaning or the model and reprocess without relying on the API returning the same thing.',
-      long: 'Every extraction is written as-is to Parquet under year=/month=/day= with a timestamped file name, and is never modified. Run on its own, the transform stage re-reads recent Bronze partitions: if cleaning or the model changes, I reprocess without calling Binance or Reddit again.',
+      long: 'Every extraction is written as-is to Parquet under year=/month=/day= with a timestamped file name, and is never modified. Run on its own, the transform stage re-reads recent Bronze partitions: if cleaning or the model changes, I reprocess without calling Binance or the news sources again.',
     },
   },
   {

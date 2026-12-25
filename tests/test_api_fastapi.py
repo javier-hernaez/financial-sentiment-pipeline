@@ -65,7 +65,6 @@ async def test_runs_and_lineage_endpoints(client, admin_headers):
     lineage = await client.get("/api/admin/lineage", headers=admin_headers)
     assert lineage.status_code == 200
     body = lineage.json()
-    assert body["sources"]["social"]["subreddits"]
     assert body["sources"]["social"]["rss_feeds"]
     assert body["sources"]["binance"]["assets"] == settings.supported_assets
     names = {t["name"] for t in body["tables"]}

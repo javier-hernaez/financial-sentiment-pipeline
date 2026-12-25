@@ -2,10 +2,10 @@
 
 from .base import BaseAsyncExtractor
 from .binance import BinanceKlinesExtractor
-from .social_reddit import SocialRedditExtractor
+from .news import NewsExtractor
 
 __all__ = [
     "BaseAsyncExtractor",
     "BinanceKlinesExtractor",
-    "SocialRedditExtractor",
+    "NewsExtractor",
 ]

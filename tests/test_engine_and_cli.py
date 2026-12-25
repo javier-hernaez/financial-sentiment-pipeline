@@ -8,7 +8,7 @@ import pytest
 
 from src import main as cli
 from src.dashboard import project_facts
-from src.extractors.social_reddit import SocialRedditExtractor
+from src.extractors.news import NewsExtractor
 from src.nlp.finbert_engine import FinBERTEngine
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 
@@ -126,7 +126,7 @@ XXE_FEED = """<?xml version="1.0"?>
 
 
 async def test_hostile_or_broken_feeds_are_skipped():
-    extractor = SocialRedditExtractor()
+    extractor = NewsExtractor()
     answers = {
         "bad": "<rss><channel>",
         "xxe": XXE_FEED,
@@ -157,7 +157,7 @@ async def test_hostile_or_broken_feeds_are_skipped():
 async def test_news_extraction_combines_sources_and_one_failure_does_not_stop_it(monkeypatch):
     def handler(request):
         host = request.url.host
-        if host == "www.reddit.com":
+        if host == "decrypt.co":
             return httpx.Response(429)
         if host == "news.google.com":
             title = "Bitcoin price story - CoinDesk"
@@ -171,7 +171,7 @@ async def test_news_extraction_combines_sources_and_one_failure_does_not_stop_it
             )
         return httpx.Response(500)
 
-    extractor = SocialRedditExtractor(lookback_hours=24)
+    extractor = NewsExtractor(lookback_hours=24)
     extractor._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     posts = await extractor.extract()
     await extractor.close()
@@ -190,7 +190,7 @@ async def test_news_extraction_combines_sources_and_one_failure_does_not_stop_it
 )
 def test_feed_dates_are_read_in_utc(date, hour):
     feed = f"<rss><channel><item><title>Story</title>{date}</item></channel></rss>"
-    assert SocialRedditExtractor.parse_rss(feed, "src")[0]["timestamp_hour"] == hour
+    assert NewsExtractor.parse_rss(feed, "src")[0]["timestamp_hour"] == hour
 
 
 _REAL_ASYNC_CLIENT = httpx.AsyncClient
