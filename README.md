@@ -37,6 +37,15 @@ Los datos pasan por tres capas:
 
 La extracción lanza todas las peticiones en paralelo y reintenta con *backoff* exponencial solo los errores transitorios (red, 429, 5xx). Si una fuente falla, las demás siguen.
 
+## Comprobaciones de los datos
+
+Al terminar cada ejecución se evalúan diez reglas en SQL sobre el almacén (`src/storage/checks.py`), y se pueden consultar en cualquier momento en `/api/data-checks` o en la página de calidad:
+
+- Son errores los que solo puede provocar una carga defectuosa: velas imposibles, puntuaciones fuera de rango, horas que no están en UTC, titulares con fecha futura o una vista Gold con más o menos filas que velas.
+- Son avisos los que señalan a una fuente o al programador: horas sin vela, velas atrasadas, titulares repetidos, puntuaciones del motor heurístico mezcladas con las de FinBERT o una fuente que lleva una semana sin traer nada.
+
+No detienen la ejecución: describen los datos, y las reglas que no se cumplen quedan apuntadas en `pipeline_runs`. La de las fuentes calladas existe porque Reddit cerró sus RSS públicos en noviembre de 2026 y el extractor siguió registrando un 404 cada hora durante semanas sin que se notara. Ya no se consulta; sus titulares anteriores se conservan.
+
 ## Decisiones que condicionan el diseño
 
 DuckDB admite un solo proceso escritor por archivo, y de ahí salen varias cosas:
@@ -128,8 +137,8 @@ uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 --no-
 
 ```
 src/
-  extractors/   Binance, Google News, RSS y Reddit
-  storage/      Lago Bronze, esquema y almacén DuckDB
+  extractors/   Binance, Google News y RSS
+  storage/      Lago Bronze, esquema, almacén DuckDB y comprobaciones
   nlp/          Limpieza de texto, FinBERT y motor heurístico
   pipeline/     Orquestador
   analytics/    Retornos, volatilidad y momento del sentimiento

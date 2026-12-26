@@ -90,6 +90,17 @@ export interface PipelineRun {
   gold_seconds: number | null;
   elapsed_seconds: number | null;
   error: string | null;
+  /** Data checks that did not pass, comma separated. Empty when all passed, null when they were not evaluated */
+  failed_checks: string | null;
+}
+
+export interface DataCheck {
+  name: string;
+  severity: 'error' | 'warning';
+  status: 'ok' | 'warning' | 'error' | 'no_data';
+  violations: number;
+  examined: number;
+  sample: string | null;
 }
 
 export interface CatalogTable {

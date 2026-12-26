@@ -78,7 +78,9 @@ PIPELINE_RUNS = """
         transform_seconds DOUBLE,
         gold_seconds DOUBLE,
         elapsed_seconds DOUBLE,
-        error VARCHAR
+        error VARCHAR,
+        -- Data checks that did not pass, comma separated. NULL when they were not evaluated
+        failed_checks VARCHAR
     )
 """
 
@@ -88,6 +90,7 @@ MIGRATIONS = (
     "ALTER TABLE silver_social_sentiment ADD COLUMN IF NOT EXISTS asset_ticker VARCHAR DEFAULT 'ALL'",
     "ALTER TABLE silver_social_sentiment ADD COLUMN IF NOT EXISTS nlp_engine VARCHAR",
     "ALTER TABLE silver_fear_greed ADD COLUMN IF NOT EXISTS date_str VARCHAR",
+    "ALTER TABLE pipeline_runs ADD COLUMN IF NOT EXISTS failed_checks VARCHAR",
 )
 
 # Mentions are grouped per hour before the join, so each candle meets a couple of rows instead of every

@@ -90,3 +90,17 @@ export const DECISIONS: Decision[] = [
     },
   },
 ];
+
+/** Data checks of src/storage/checks.py, by name. */
+export const CHECK_LABELS: Record<string, { es: string; en: string }> = {
+  valid_candles: { es: 'Velas coherentes: mínimo, máximo y volumen posibles', en: 'Consistent candles: possible low, high and volume' },
+  valid_sentiment: { es: 'Puntuaciones dentro de rango y con etiqueta conocida', en: 'Scores within range and with a known label' },
+  utc_hours: { es: 'Cada registro guardado en su hora UTC', en: 'Every record stored under its UTC hour' },
+  future_headlines: { es: 'Ningún titular con fecha futura', en: 'No headline dated in the future' },
+  gold_matches_candles: { es: 'Una fila en Gold por cada vela', en: 'One Gold row per candle' },
+  candle_gaps: { es: 'Sin horas perdidas en los últimos 7 días', en: 'No missing hours over the last 7 days' },
+  fresh_candles: { es: 'Última vela con menos de 3 horas', en: 'Latest candle under 3 hours old' },
+  silent_sources: { es: 'Todas las fuentes de noticias traen titulares', en: 'Every news source delivers headlines' },
+  repeated_headlines: { es: 'Sin titulares repetidos en los últimos 7 días', en: 'No repeated headlines over the last 7 days' },
+  heuristic_scores: { es: 'Titulares recientes puntuados con FinBERT', en: 'Recent headlines scored with FinBERT' },
+};

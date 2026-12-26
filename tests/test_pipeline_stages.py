@@ -10,6 +10,7 @@ from src.configs.settings import settings
 from src.extractors.binance import BinanceKlinesExtractor
 from src.extractors.news import NewsExtractor
 from src.pipeline.orchestrator import MarketIntelligencePipeline
+from src.storage import MarketWarehouse
 
 
 @pytest.fixture
@@ -128,8 +129,6 @@ async def test_pipeline_run_end_to_end(mock_pipeline_network, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_pipeline_run_is_recorded_with_stage_timings(mock_pipeline_network, monkeypatch):
-    from src.storage import MarketWarehouse
-
     with tempfile.TemporaryDirectory() as tmpdir:
         db = Path(tmpdir) / "runs.duckdb"
         monkeypatch.setattr(settings, "duckdb_path", db)
@@ -152,14 +151,28 @@ async def test_pipeline_run_is_recorded_with_stage_timings(mock_pipeline_network
             for key in ("extract_seconds", "load_seconds", "transform_seconds", "gold_seconds"):
                 assert run[key] is not None and run[key] >= 0
             assert run["elapsed_seconds"] >= run["transform_seconds"]
+            # The mocked candles are from 2024
+            assert run["failed_checks"] == "fresh_candles"
         finally:
             MarketWarehouse.close_all_shared()
 
 
 @pytest.mark.asyncio
-async def test_run_records_each_finished_stage_while_running(mock_pipeline_network, monkeypatch):
-    from src.storage import MarketWarehouse
+async def test_a_run_survives_data_checks_that_cannot_be_evaluated(mock_pipeline_network, monkeypatch):
+    def broken_checks(self, sources, now=None):
+        raise RuntimeError("the checks are broken")
 
+    monkeypatch.setattr(MarketWarehouse, "run_checks", broken_checks)
+
+    await MarketIntelligencePipeline(symbol="BTCUSDT", hours=2, force_mock_nlp=True).run(triggered_by="test")
+
+    with MarketWarehouse() as warehouse:
+        run = warehouse.list_runs()[0]
+    assert (run["status"], run["failed_checks"]) == ("success", None)
+
+
+@pytest.mark.asyncio
+async def test_run_records_each_finished_stage_while_running(mock_pipeline_network, monkeypatch):
     seen: dict = {}
     original_gold = MarketIntelligencePipeline.aggregate_gold
 
@@ -189,8 +202,6 @@ async def test_run_records_each_finished_stage_while_running(mock_pipeline_netwo
 
 @pytest.mark.asyncio
 async def test_failed_stage_is_recorded_with_error(mock_pipeline_network, monkeypatch):
-    from src.storage import MarketWarehouse
-
     def broken_gold(self):
         raise RuntimeError("gold view unavailable")
 

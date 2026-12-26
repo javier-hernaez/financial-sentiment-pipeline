@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 
 from ..analytics.quant_signals import QuantSignalsEngine
 from ..configs.settings import settings
+from ..extractors import NewsExtractor
 from ..nlp.cleaner import TextCleaner
 from ..nlp.finbert_engine import Prediction
 from ..storage import MarketWarehouse
@@ -97,6 +98,13 @@ def export_gold_csv(symbol: SymbolParam = "BTCUSDT") -> Response:
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{clean_symbol.lower()}_market_sentiment_gold.csv"'},
     )
+
+
+@router.get("/api/data-checks", tags=["General"], dependencies=[limit_reads])
+def get_data_checks() -> dict[str, Any]:
+    """Data checks evaluated on the warehouse as it is right now."""
+    with MarketWarehouse() as warehouse:
+        return {"checks": warehouse.run_checks(NewsExtractor.source_names())}
 
 
 def _classify(text: str) -> Prediction:

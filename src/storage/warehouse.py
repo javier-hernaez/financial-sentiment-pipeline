@@ -12,6 +12,7 @@ import duckdb
 import polars as pl
 
 from ..configs.settings import settings
+from .checks import run_checks
 from .schema import DDL
 
 
@@ -55,6 +56,7 @@ RUN_COLUMNS = (
     "gold_seconds",
     "elapsed_seconds",
     "error",
+    "failed_checks",
 )
 
 # Event-time column used to report how fresh each table is
@@ -298,6 +300,12 @@ class MarketWarehouse:
             """
         ).fetchall()
         return len(rows)
+
+    # ── Data checks ─────────────────────────────────────────────────────
+
+    def run_checks(self, sources: list[str], now: datetime | None = None) -> list[dict[str, Any]]:
+        """Evaluates the data checks. `sources` are the news sources expected to deliver."""
+        return run_checks(self.conn, sources, now)
 
     # ── Catalog ─────────────────────────────────────────────────────────
 

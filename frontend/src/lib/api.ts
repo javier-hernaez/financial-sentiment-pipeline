@@ -1,5 +1,6 @@
 import {
   BronzeFile,
+  DataCheck,
   Diagnostics,
   GoldRecord,
   Lineage,
@@ -61,6 +62,8 @@ export const fetchMetrics = (signal?: AbortSignal) => get<SystemMetrics>('/admin
 export const fetchDiagnostics = (signal?: AbortSignal) => get<Diagnostics>('/admin/diagnostics', signal);
 export const fetchLineage = (signal?: AbortSignal) => get<Lineage>('/admin/lineage', signal);
 export const fetchQuality = (signal?: AbortSignal) => get<ProjectQuality>('/project/quality', signal);
+
+export const fetchDataChecks = (signal?: AbortSignal) => get<{ checks: DataCheck[] }>('/data-checks', signal).then((r) => r.checks);
 
 export const fetchRuns = (limit = 20, signal?: AbortSignal) =>
   get<{ runs: PipelineRun[] }>(`/admin/runs?limit=${limit}`, signal).then((r) => r.runs);

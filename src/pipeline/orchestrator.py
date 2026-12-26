@@ -184,6 +184,20 @@ class MarketIntelligencePipeline:
         logger.info("Computing Gold signals for %s", self.symbol)
         return QuantSignalsEngine.calculate_signals(self.warehouse.query_gold(symbol=self.symbol, limit=self.hours))
 
+    def check_data(self) -> str | None:
+        """Names of the data checks that did not pass. They describe the data, so they never fail the run."""
+        try:
+            results = self.warehouse.run_checks(self.social_ext.source_names())
+        except Exception:
+            logger.exception("Could not evaluate the data checks")
+            return None
+        failed = [r for r in results if r["status"] in ("error", "warning")]
+        for r in failed:
+            logger.warning(
+                "Data check %s: %d of %d (%s)", r["name"], r["violations"], r["examined"], r["sample"] or "-"
+            )
+        return ",".join(r["name"] for r in failed)
+
     # ── Run history ─────────────────────────────────────────────────────
 
     def begin_run(self, stage: str, triggered_by: str) -> Run:
@@ -247,6 +261,9 @@ class MarketIntelligencePipeline:
             with _timed(run, "gold_seconds"):
                 gold = await asyncio.to_thread(self.aggregate_gold)
             run["gold_rows"] = len(gold)
+
+        if stage in ("full", "transform"):
+            run["failed_checks"] = await asyncio.to_thread(self.check_data)
 
         return {**silver, "gold_preview": gold}
 
