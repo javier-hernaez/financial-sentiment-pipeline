@@ -1,5 +1,7 @@
 """FinBERT batching with a stand-in model, news feed edge cases, project facts and the CLI."""
 
+import gzip
+import sys
 from types import SimpleNamespace
 
 import httpx
@@ -7,9 +9,11 @@ import polars as pl
 import pytest
 
 from src import main as cli
+from src.configs.settings import settings
 from src.dashboard import project_facts
+from src.extractors import base
 from src.extractors.news import NewsExtractor
-from src.nlp.finbert_engine import FinBERTEngine
+from src.nlp.finbert_engine import PINNED_REVISIONS, FinBERTEngine
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 
 
@@ -84,6 +88,34 @@ def test_engine_without_a_model_falls_back_and_says_so(monkeypatch):
     assert engine.predict_batch([]) == []
 
 
+def test_the_model_is_loaded_at_its_pinned_revision_and_never_from_a_pickle(monkeypatch):
+    asked = {}
+
+    class Loader:
+        def __init__(self, name, loaded):
+            self.name, self.loaded = name, loaded
+
+        def from_pretrained(self, model, **options):
+            asked[self.name] = {"model": model, **options}
+            return self.loaded
+
+    model = _Model()
+    model.eval = lambda: None
+    transformers = SimpleNamespace(
+        AutoTokenizer=Loader("tokenizer", _Tokenizer()), AutoModelForSequenceClassification=Loader("model", model)
+    )
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    monkeypatch.setattr(settings, "use_mock_nlp", False)
+
+    engine = FinBERTEngine(model_name="ProsusAI/finbert")
+
+    assert engine.engine_mode == "transformer"
+    revision = PINNED_REVISIONS["ProsusAI/finbert"]
+    assert len(revision) == 40
+    assert asked["tokenizer"] == {"model": "ProsusAI/finbert", "revision": revision}
+    assert asked["model"] == {"model": "ProsusAI/finbert", "revision": revision, "use_safetensors": True}
+
+
 def test_pipeline_loads_the_model_only_when_there_is_something_to_score():
     loads = []
 
@@ -125,7 +157,8 @@ XXE_FEED = """<?xml version="1.0"?>
 <rss><channel><item><title>&xxe;</title></item></channel></rss>"""
 
 
-async def test_hostile_or_broken_feeds_are_skipped():
+async def test_hostile_or_broken_feeds_are_skipped(monkeypatch):
+    monkeypatch.setattr(base, "MAX_RESPONSE_CHARS", 1000)
     extractor = NewsExtractor()
     answers = {
         "bad": "<rss><channel>",
@@ -138,6 +171,9 @@ async def test_hostile_or_broken_feeds_are_skipped():
             raise httpx.ConnectError("down")
         if request.url.host == "gone.test":
             return httpx.Response(404)
+        if request.url.host == "bomb.test":
+            # A few bytes on the wire, a megabyte in memory
+            return httpx.Response(200, content=gzip.compress(b" " * 1_000_000), headers={"Content-Encoding": "gzip"})
         return httpx.Response(200, text=answers[request.url.host.split(".")[0]])
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
@@ -151,6 +187,7 @@ async def test_hostile_or_broken_feeds_are_skipped():
         assert await fetch("xxe.test") == []
         assert await fetch("down.test") == []
         assert await fetch("gone.test") == []
+        assert await fetch("bomb.test") == []
         assert [p["title"] for p in await fetch("ok.test")] == ["Fine"]
 
 

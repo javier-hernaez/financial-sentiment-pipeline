@@ -72,11 +72,16 @@ La web es pública y permite lanzar ejecuciones, así que hay que acotar lo que 
 
 - `API_SECRET_KEY` solo la conoce el servidor de Next.js (`app/api/admin/[...slug]/route.ts`); nunca llega al navegador.
 - Ese proxy solo deja pasar una lista cerrada de rutas (`lib/adminRoutes.ts`): las lecturas y las acciones que ofrece la propia web.
-- Solo puede haber una ejecución a la vez, y hay un límite de peticiones por cliente.
+- Solo puede haber una ejecución a la vez y, desde la web, 30 por hora entre todos los visitantes, porque cada una pide sus titulares a Google News y a dos docenas de medios. Las programadas no cuentan.
+- Hay un límite de peticiones por cliente, que en IPv6 es por red, y topes para los textos que se clasifican a la vez, para lo que se envía y para lo que contesta cada fuente.
+- Las páginas solo ejecutan los scripts que llevan el *nonce* de esa respuesta (`frontend/src/proxy.ts`). `/docs` usa una versión fija de Swagger UI y el navegador comprueba su huella antes de ejecutarla.
+- Desde SQL no se llega a otros ficheros ni a la red: DuckDB se abre con el acceso externo cerrado. FinBERT se carga siempre en la misma revisión y solo en formato *safetensors*, que no puede llevar código.
 - Dentro del contenedor la API escucha en `127.0.0.1` y solo confía en `X-Forwarded-For` si viene del proxy local.
 - En producción la API no arranca con la clave por defecto; `start.sh` genera una aleatoria si no hay ninguna configurada.
 
 Si Next.js se expone sin un proxy inverso delante, un cliente puede falsear `X-Forwarded-For` y saltarse el límite de peticiones. Detrás de uno, como en Hugging Face Spaces, no ocurre.
+
+Con `docker-compose.yml`, además, la aplicación no tiene salida a Internet. Lo que descarga pasa por el contenedor `egress` (`src/egress.py`), un proxy que solo abre conexiones con las fuentes del pipeline, así que quien consiguiera ejecutar algo dentro no tendría a dónde mandarlo ni podría entrar en la red local. Los dos contenedores corren sin privilegios, con el disco en solo lectura salvo `data`, el código en manos de root y topes de memoria, CPU y procesos.
 
 ## Limitaciones
 
@@ -101,7 +106,7 @@ copy .env.example .env
 
 La API y el servidor de Next.js leen el mismo `.env`.
 
-Para arrancar, doble clic en `start.bat` o `.\start.ps1` en Windows. Con Docker, `docker compose up`. La web queda en `http://localhost:3000` y la API, con su Swagger, en `http://localhost:8080/docs`.
+Para arrancar, doble clic en `start.bat` o `.\start.ps1` en Windows. Con Docker (28 o posterior), `docker compose up`; en Linux, `data` tiene que ser del usuario 1000. La web queda en `http://localhost:3000` y la API, con su Swagger, en `http://localhost:8080/docs`.
 
 Con `PIPELINE_SCHEDULE_MINUTES` la propia API ejecuta el pipeline completo cada tantos minutos, activo tras activo y con las últimas `PIPELINE_SCHEDULE_HOURS` horas de velas (24 por defecto). El `docker-compose.yml` lo deja en 60, una vez por hora. Si al llegar la hora hay otra ejecución en marcha, esa vuelta se salta. Vale `0` por defecto, desactivado.
 
@@ -116,7 +121,7 @@ El pipeline también se puede lanzar desde la línea de comandos, con la API par
 
 ## Tests
 
-La CI ejecuta esto mismo en cada push:
+La CI ejecuta esto mismo en cada push, y busca secretos en el historial con gitleaks y fallos conocidos con Semgrep:
 
 ```bash
 ruff check src tests benchmarks
@@ -135,10 +140,13 @@ npm run build
 npm audit --omit=dev
 ```
 
-`requirements.lock` fija las versiones con las que pasan los tests. Tras cambiar `pyproject.toml` hay que regenerarlo:
+La imagen se publica con cada etiqueta `v*`, y los lunes se reconstruye la última para recoger los parches de seguridad del sistema. Antes de publicarla, la CI la revisa con Trivy y la arranca con el `docker-compose.yml` para comprobar que FinBERT carga y que solo se llega a las fuentes.
+
+`requirements.lock` fija las versiones con las que pasan los tests, herramientas incluidas, y `requirements.docker.lock` las que instala la imagen, con la huella de cada fichero. Tras cambiar `pyproject.toml` o `requirements.txt` hay que regenerar los dos:
 
 ```bash
-uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
+uv pip compile pyproject.toml --extra ml --extra dev --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
+uv pip compile requirements.txt -c requirements.lock --python-version 3.12 --python-platform x86_64-manylinux_2_28 --torch-backend cpu --generate-hashes --no-annotate --no-header -o requirements.docker.lock
 ```
 
 ## Estructura
@@ -151,6 +159,7 @@ src/
   pipeline/     Orquestador
   analytics/    Retornos, volatilidad, momento del sentimiento y desfases
   dashboard/    API: rutas, seguridad y ejecuciones en segundo plano
+  egress.py     Salida a Internet del contenedor
   main.py       CLI
 frontend/       Web en Next.js
 tests/

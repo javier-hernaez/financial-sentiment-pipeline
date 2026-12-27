@@ -1,7 +1,7 @@
 # Runtime dependencies of the Docker image, which adds the NLP stack to the package's own.
 # Ranges live in pyproject.toml; the exact tested versions are in requirements.lock.
 httpx>=0.27.0
-fastapi>=0.115.0
+fastapi>=0.165.0
 uvicorn[standard]>=0.28.0
 defusedxml>=0.7.1
 polars>=1.21.0

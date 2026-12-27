@@ -70,6 +70,11 @@ FRESHNESS_COLUMNS = {
 }
 
 
+def _connect(path: Path | str) -> duckdb.DuckDBPyConnection:
+    """Opens the database with SQL shut in it: no query reads other files, writes them or goes out to the network."""
+    return duckdb.connect(str(path), config={"enable_external_access": "false"})
+
+
 def _force_utc(conn: duckdb.DuckDBPyConnection) -> None:
     """Pins the session to UTC. TimeZone is per cursor and defaults to the OS zone, which made
     TIMESTAMPTZ -> TIMESTAMP casts store local time in the *_utc columns."""
@@ -109,7 +114,7 @@ class MarketWarehouse:
         self.isolated = isolated if isolated is not None else resolved != Path(settings.duckdb_path).resolve()
 
         if self.isolated:
-            self.conn = duckdb.connect(str(resolved))
+            self.conn = _connect(resolved)
             self.init_schema(self.conn)
         else:
             self.conn = self._shared_cursor(str(resolved))
@@ -121,7 +126,7 @@ class MarketWarehouse:
         with cls._lock:
             connection = cls._shared_connections.get(path)
             if connection is None:
-                connection = duckdb.connect(path)
+                connection = _connect(path)
                 cls.init_schema(connection)
                 cls._shared_connections[path] = connection
             return connection.cursor()

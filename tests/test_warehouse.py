@@ -56,6 +56,25 @@ def _gold_row(warehouse: MarketWarehouse, asset: str) -> dict:
     return warehouse.query_gold(symbol=asset, limit=1).to_dicts()[0]
 
 
+def test_sql_reaches_nothing_outside_the_database(tmp_path):
+    secret = tmp_path / "secret.csv"
+    secret.write_text("a\n1\n", encoding="utf-8")
+    statements = [
+        f"SELECT * FROM read_csv('{secret}')",
+        f"COPY (SELECT 1) TO '{tmp_path / 'copy.csv'}'",
+        f"ATTACH '{tmp_path / 'other.duckdb'}'",
+        "SELECT * FROM read_text('https://example.com/')",
+        "INSTALL httpfs",
+        "SET enable_external_access = true",
+    ]
+    for warehouse in (MarketWarehouse(), MarketWarehouse(db_path=tmp_path / "isolated.duckdb")):
+        with warehouse:
+            for statement in statements:
+                with pytest.raises(duckdb.Error):
+                    warehouse.conn.execute(statement)
+    assert not (tmp_path / "copy.csv").exists()
+
+
 def test_schema_runs_once_per_connection(monkeypatch):
     # It used to run on every instance, so on every API read, taking catalog locks each time
     calls = []

@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 INSECURE_DEFAULT_SECRET = "dev-insecure-secret-key"  # noqa: S105 - rejected at startup in production
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+GITHUB_API_URL = "https://api.github.com"
 
 
 class Settings(BaseSettings):

@@ -16,11 +16,15 @@ from .. import __version__
 from ..configs.log_setup import configure_logging
 from ..configs.settings import INSECURE_DEFAULT_SECRET, settings
 from ..storage import MarketWarehouse
-from . import routes_admin, routes_public, scheduler
+from . import api_docs, routes_admin, routes_public, scheduler
 from .jobs import pipeline_jobs
 from .nlp_service import prewarm_in_background
+from .security import SecurityHeaders
 
 logger = logging.getLogger("market_api")
+
+# The longest text to classify fits even with all of it escaped, which takes 12 bytes for an emoji
+MAX_BODY_BYTES = 128 * 1024
 
 
 def check_secret_key() -> None:
@@ -59,6 +63,10 @@ app = FastAPI(
     description="Financial sentiment and market data ELT engine",
     version=__version__,
     lifespan=lifespan,
+    max_body_size=MAX_BODY_BYTES,
+    # Its pages run whatever the CDN serves that day. See api_docs
+    docs_url=None,
+    redoc_url=None,
 )
 
 # Authentication is a header, never a cookie, so credentialed CORS is not needed
@@ -69,6 +77,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(SecurityHeaders)
 
 
 @app.exception_handler(Exception)
@@ -78,6 +87,7 @@ async def unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+app.include_router(api_docs.router)
 app.include_router(routes_public.router)
 app.include_router(routes_admin.router)
 
@@ -89,7 +99,15 @@ def run_server(host: str = "127.0.0.1", port: int = 8080) -> None:
     configure_logging()
     logger.info("API listening on http://%s:%d", host, port)
     # Only the local Next.js proxy may say who the client is
-    uvicorn.run(app, host=host, port=port, log_level="info", proxy_headers=True, forwarded_allow_ips="127.0.0.1")
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="info",
+        proxy_headers=True,
+        forwarded_allow_ips="127.0.0.1",
+        server_header=False,
+    )
 
 
 if __name__ == "__main__":

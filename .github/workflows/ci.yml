@@ -1,5 +1,7 @@
 name: CI/CD Pipeline
 
+# Actions and tools are pinned by hash, with their version alongside. Dependabot keeps the actions up to date.
+
 on:
   push:
     branches: [ main, develop ]
@@ -9,6 +11,9 @@ on:
   pull_request:
     branches: [ main, develop ]
   workflow_dispatch:
+  schedule:
+    # Mondays: builds the last release again, to bring in the security updates of its base image
+    - cron: "17 4 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,18 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install Dependencies
+      # The same versions everywhere, isolated builds included, so nothing published today gets into the pipeline
+      - name: Use the locked versions
         run: |
-          python -m pip install --upgrade pip
-          pip install ".[dev]"
+          echo "PIP_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+          echo "PIP_BUILD_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+
+      - name: Install Dependencies
+        run: pip install ".[dev]"
 
       - name: Lint with Ruff
         run: |
@@ -51,7 +60,7 @@ jobs:
           pytest -m "not network" --cov=src --cov-report=term --cov-report=xml:coverage.xml --cov-report=html:htmlcov
 
       - name: Upload Coverage HTML Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: htmlcov/
@@ -61,26 +70,54 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
+      # The same versions everywhere, isolated builds included, so nothing published today gets into the pipeline
+      - name: Use the locked versions
+        run: |
+          echo "PIP_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+          echo "PIP_BUILD_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+
       - name: Audit Python dependencies
         run: |
-          python -m pip install --upgrade pip pip-audit
+          pip install pip-audit
           pip-audit --requirement requirements.lock --no-deps --disable-pip
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
 
       - name: Audit frontend production dependencies
         working-directory: frontend
         run: npm audit --omit=dev
+
+  security:
+    name: Secrets & Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Look for secrets in the whole history
+        run: >
+          docker run --rm -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --exit-code 1
+
+      - name: Semgrep
+        run: >
+          docker run --rm -v "$PWD:/src"
+          semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+          semgrep scan --error --metrics=off --config p/owasp-top-ten --config p/python
+          --config p/typescript --config p/react --config p/secrets --config p/github-actions --config p/dockerfile
 
   frontend:
     name: Frontend Lint, Tests & Build
@@ -92,10 +129,10 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
           cache: "npm"
@@ -122,18 +159,22 @@ jobs:
     needs: [test]
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install Build Tools
+      # The same versions everywhere, isolated builds included, so nothing published today gets into the pipeline
+      - name: Use the locked versions
         run: |
-          python -m pip install --upgrade pip
-          pip install build twine
+          echo "PIP_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+          echo "PIP_BUILD_CONSTRAINT=$PWD/requirements.lock" >> "$GITHUB_ENV"
+
+      - name: Install Build Tools
+        run: pip install build twine
 
       - name: Build sdist and wheel
         run: |
@@ -144,7 +185,7 @@ jobs:
           twine check dist/*
 
       - name: Upload Distribution Artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-packages
           path: dist/
@@ -152,8 +193,8 @@ jobs:
   deploy:
     name: Build & Push Docker Image (Deploy)
     runs-on: ubuntu-latest
-    needs: [test, audit, frontend, build]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, audit, security, frontend, build]
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule'
     permissions:
       contents: read
       packages: write
@@ -162,14 +203,25 @@ jobs:
       IMAGE_NAME: ${{ github.repository }}
     steps:
       - name: Checkout repository with full history
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Choose the release
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            version=$(git describe --tags --abbrev=0 --match 'v*')
+            git checkout --quiet "$version"
+          else
+            version=$GITHUB_REF_NAME
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "PACKAGES_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
 
       - name: Verify tag is on master or main branch
         id: verify-branch
         run: |
-          echo "Verifying if tag commit ${{ github.sha }} belongs to main or master branch..."
+          echo "Verifying if tag commit $(git rev-parse HEAD) belongs to main or master branch..."
           git fetch origin main:refs/remotes/origin/main master:refs/remotes/origin/master 2>/dev/null || git fetch origin main:refs/remotes/origin/main 2>/dev/null || true
 
           IS_ON_MASTER=false
@@ -189,33 +241,67 @@ jobs:
           fi
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Extract Docker metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=ref,event=tag
+            type=raw,value=latest
+            type=sha,format=short,enable=${{ github.event_name != 'schedule' }}
+
+      - name: Build Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: PACKAGES_DATE=${{ env.PACKAGES_DATE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy (fails on high and critical vulnerabilities that have a fix)
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          image --quiet --timeout 20m --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          "$REGISTRY/$IMAGE_NAME:latest"
+
+      # With the compose file of the server: read-only, without capabilities and with its closed networks
+      - name: Smoke test
+        run: |
+          mkdir -m 777 data
+          docker compose up --detach --wait --wait-timeout 180
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'nonce='
+          # The model has to come in the image: without it the API would answer too, with its word lists
+          curl -fsS --retry 20 --retry-delay 5 --retry-all-errors http://127.0.0.1:3000/api/analyze-text \
+            -H 'Content-Type: application/json' -d '{"text": "Bitcoin rallies to a new record"}' | tee answer.json
+          grep -q '"engine_mode":"transformer"' answer.json
+          docker compose exec -T app python - <<'PY'
+          import httpx
+
+          assert httpx.get("https://api.github.com/zen", timeout=20).status_code < 500
+          try:
+              httpx.get("https://example.com", timeout=20)
+          except httpx.ProxyError:
+              pass
+          else:
+              raise SystemExit("The app reaches sites that are not its sources")
+          PY
+          docker compose down
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Docker metadata (tags, labels)
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=ref,event=tag
-            type=raw,value=latest
-            type=sha,format=short
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Push the image that was just tested, with all its tags
+        run: docker push --all-tags "$REGISTRY/$IMAGE_NAME"
