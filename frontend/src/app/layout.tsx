@@ -5,7 +5,7 @@ import { PROJECT } from '@/lib/project';
 import './globals.css';
 
 const description =
-  'Pipeline ELT de Javier Hernáez: extrae precios de Binance y titulares de Google News, RSS y Reddit, los guarda en Parquet, los clasifica con FinBERT y los consolida en DuckDB.';
+  'Pipeline ELT de Javier Hernáez: extrae precios de Binance y titulares de Google News y RSS, los guarda en Parquet, los clasifica con FinBERT y los consolida en DuckDB.';
 
 export const metadata: Metadata = {
   title: `${PROJECT.name} · ${PROJECT.author.name}`,

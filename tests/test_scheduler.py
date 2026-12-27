@@ -8,7 +8,7 @@ from src.configs.settings import settings
 from src.dashboard import scheduler
 from src.dashboard.jobs import pipeline_jobs
 from src.extractors.binance import BinanceKlinesExtractor
-from src.extractors.social_reddit import SocialRedditExtractor
+from src.extractors.news import NewsExtractor
 from src.storage import MarketWarehouse
 
 KLINE = [1710000000000, "1", "2", "0.5", "1.5", "10", 1710003599999, "15", 5, "0", "0", "0"]
@@ -22,12 +22,12 @@ def social_calls(monkeypatch):
     async def fake_klines(self, endpoint, params=None, headers=None):
         return [KLINE]
 
-    async def fake_social(self, limit_per_sub=None):
+    async def fake_social(self, limit_per_feed=None):
         calls.append(1)
         return []
 
     monkeypatch.setattr(BinanceKlinesExtractor, "fetch_json", fake_klines)
-    monkeypatch.setattr(SocialRedditExtractor, "extract", fake_social)
+    monkeypatch.setattr(NewsExtractor, "extract", fake_social)
     return calls
 
 
@@ -53,11 +53,11 @@ async def test_cycle_runs_every_asset_and_downloads_the_news_once(social_calls, 
 async def test_cycle_gives_way_to_a_run_already_in_progress(social_calls, monkeypatch):
     release = asyncio.Event()
 
-    async def slow_social(self, limit_per_sub=None):
+    async def slow_social(self, limit_per_feed=None):
         await release.wait()
         return []
 
-    monkeypatch.setattr(SocialRedditExtractor, "extract", slow_social)
+    monkeypatch.setattr(NewsExtractor, "extract", slow_social)
     await pipeline_jobs.start("extract", "BTCUSDT", 1)
 
     assert await scheduler.run_cycle() == 0

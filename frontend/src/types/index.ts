@@ -90,6 +90,25 @@ export interface PipelineRun {
   gold_seconds: number | null;
   elapsed_seconds: number | null;
   error: string | null;
+  /** Data checks that did not pass, comma separated. Empty when all passed, null when they were not evaluated */
+  failed_checks: string | null;
+}
+
+export interface DataCheck {
+  name: string;
+  severity: 'error' | 'warning';
+  status: 'ok' | 'warning' | 'error' | 'no_data';
+  violations: number;
+  examined: number;
+  sample: string | null;
+}
+
+export interface LeadLag {
+  asset: string;
+  days: number;
+  max_lag: number;
+  /** One per lag in hours. Positive: the return is of a later hour than the sentiment */
+  points: { lag: number; correlation: number | null; pairs: number; band: number }[];
 }
 
 export interface CatalogTable {
@@ -104,7 +123,7 @@ export interface CatalogTable {
 export interface Lineage {
   sources: {
     binance: { endpoint: string; interval: string; assets: string[] };
-    social: { subreddits: string[]; rss_feeds: string[]; news_searches: string[] };
+    social: { rss_feeds: string[]; news_searches: string[] };
     retries: { max_retries: number; base_backoff_seconds: number; max_backoff_seconds: number };
   };
   bronze: { source: string; active: boolean; files: number; size_kb: number; latest_path: string; latest_modified: string }[];

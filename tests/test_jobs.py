@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from src.dashboard.jobs import pipeline_jobs
 from src.dashboard.server import app
 from src.extractors.binance import BinanceKlinesExtractor
-from src.extractors.social_reddit import SocialRedditExtractor
+from src.extractors.news import NewsExtractor
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 from src.storage import MarketWarehouse
 
@@ -23,12 +23,12 @@ def social_calls(monkeypatch):
     async def fake_klines(self, endpoint, params=None, headers=None):
         return [KLINE]
 
-    async def fake_social(self, limit_per_sub=None):
+    async def fake_social(self, limit_per_feed=None):
         calls.append(1)
         return []
 
     monkeypatch.setattr(BinanceKlinesExtractor, "fetch_json", fake_klines)
-    monkeypatch.setattr(SocialRedditExtractor, "extract", fake_social)
+    monkeypatch.setattr(NewsExtractor, "extract", fake_social)
     return calls
 
 
@@ -55,11 +55,11 @@ async def test_run_stage_answers_at_once_and_is_followed_through_its_row(client,
 async def test_second_run_is_refused_while_one_is_in_progress(client, admin_headers, social_calls, monkeypatch):
     release = asyncio.Event()
 
-    async def slow_social(self, limit_per_sub=None):
+    async def slow_social(self, limit_per_feed=None):
         await release.wait()
         return []
 
-    monkeypatch.setattr(SocialRedditExtractor, "extract", slow_social)
+    monkeypatch.setattr(NewsExtractor, "extract", slow_social)
     first = await client.post("/api/admin/run-stage", json={"stage": "extract"}, headers=admin_headers)
     assert first.status_code == 202
 
@@ -92,10 +92,10 @@ async def test_failed_run_is_visible_in_its_row(client, admin_headers, monkeypat
 
 
 async def test_cancelled_run_does_not_stay_running(client, admin_headers, social_calls, monkeypatch):
-    async def never(self, limit_per_sub=None):
+    async def never(self, limit_per_feed=None):
         await asyncio.Event().wait()
 
-    monkeypatch.setattr(SocialRedditExtractor, "extract", never)
+    monkeypatch.setattr(NewsExtractor, "extract", never)
     res = await client.post("/api/admin/run-stage", json={"stage": "extract"}, headers=admin_headers)
     await asyncio.sleep(0)
 

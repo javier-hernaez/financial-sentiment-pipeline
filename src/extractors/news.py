@@ -1,4 +1,4 @@
-"""News and community posts: Google News searches, publisher RSS feeds and Reddit."""
+"""Crypto news: Google News searches and publisher RSS feeds."""
 
 import asyncio
 import email.utils
@@ -26,7 +26,6 @@ Post = dict[str, Any]
 TAG_RE = re.compile(r"<[^>]+>")
 WHITESPACE_RE = re.compile(r"\s+")
 NON_WORD_RE = re.compile(r"[\W_]+")
-REDDIT_FOOTER_RE = re.compile(r"submitted by\b.*$", re.DOTALL)
 # Google News also indexes quote pages and templated market pages, which are not news about anything
 NOT_NEWS_RE = re.compile(r"crypto prediction market\s*$|\blive chart\b", re.IGNORECASE)
 ASSET_PATTERNS = (
@@ -37,7 +36,6 @@ ASSET_PATTERNS = (
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 GOOGLE_NEWS_URL = "https://news.google.com/rss/search"
-REDDIT_URL = "https://www.reddit.com"
 PIPELINE_USER_AGENT = "SentimentELT/1.0 (data engineering portfolio pipeline)"
 
 # Google News returns at most 100 items per search, so several searches and one per past day
@@ -112,8 +110,8 @@ def _post(
     }
 
 
-class SocialRedditExtractor(BaseAsyncExtractor):
-    """Extractor for news and community posts: Google News searches, RSS feeds and Reddit."""
+class NewsExtractor(BaseAsyncExtractor):
+    """Extractor for news headlines: Google News searches and publisher feeds."""
 
     detect_asset_ticker = staticmethod(detect_asset_ticker)
 
@@ -124,7 +122,6 @@ class SocialRedditExtractor(BaseAsyncExtractor):
         ("cryptoslate", "https://cryptoslate.com/feed/"),
         ("bitcoinmagazine", "https://bitcoinmagazine.com/feed"),
         ("theblock", "https://www.theblock.co/rss.xml"),
-        ("blockworks", "https://blockworks.com/feed"),
         ("beincrypto", "https://beincrypto.com/feed/"),
         ("newsbtc", "https://www.newsbtc.com/feed/"),
         ("marketwatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
@@ -179,30 +176,13 @@ class SocialRedditExtractor(BaseAsyncExtractor):
         ("tokenization", "ALL"),
     ]
 
-    # Crypto communities only: general finance posts would count as mentions of every asset
-    DEFAULT_SUBREDDITS: ClassVar[list[str]] = [
-        "CryptoCurrency",
-        "Bitcoin",
-        "ethereum",
-        "CryptoMarkets",
-        "Altcoin",
-        "btc",
-        "ethfinance",
-        "solana",
-    ]
+    @classmethod
+    def source_names(cls) -> list[str]:
+        """Every value the `source` column takes with the current configuration."""
+        return ["googlenews", *(name for name, _ in cls.RSS_FEEDS)]
 
-    def __init__(
-        self,
-        base_url: str = REDDIT_URL,
-        subreddits: list[str] | None = None,
-        lookback_hours: int = 24,
-    ):
-        super().__init__(
-            name="RedditSocial",
-            base_url=base_url,
-            headers={"User-Agent": PIPELINE_USER_AGENT},
-        )
-        self.subreddits = subreddits or list(self.DEFAULT_SUBREDDITS)
+    def __init__(self, lookback_hours: int = 24):
+        super().__init__(name="News", base_url=GOOGLE_NEWS_URL, headers={"User-Agent": PIPELINE_USER_AGENT})
         self.lookback_hours = lookback_hours
 
     @staticmethod
@@ -316,32 +296,6 @@ class SocialRedditExtractor(BaseAsyncExtractor):
             )
         return items
 
-    @classmethod
-    def parse_reddit(cls, xml_text: str) -> list[Post]:
-        """Parses Reddit's Atom feed. Unlike its JSON listing, it exposes no scores or comment counts."""
-        items = []
-        for el in ET.fromstring(xml_text).findall(f"{ATOM}entry"):
-            title = html.unescape((el.findtext(f"{ATOM}title") or "").strip())
-            if not title:
-                continue
-            category = el.find(f"{ATOM}category")
-            subreddit = category.get("term", "reddit") if category is not None else "reddit"
-            body = REDDIT_FOOTER_RE.sub("", _plain_text(el.findtext(f"{ATOM}content") or "")).strip()
-            author = (el.findtext(f"{ATOM}author/{ATOM}name") or "").removeprefix("/u/") or None
-            items.append(
-                _post(
-                    "reddit",
-                    el.findtext(f"{ATOM}id") or _short_hash(title),
-                    subreddit,
-                    detect_asset_ticker(f"{title} {subreddit}", body),
-                    title,
-                    body,
-                    author,
-                    cls._parse_feed_datetime(el),
-                )
-            )
-        return items
-
     @staticmethod
     def deduplicate(posts: list[Post]) -> list[Post]:
         """Keeps the first post of each story, so list the sources that carry article text first."""
@@ -401,27 +355,18 @@ class SocialRedditExtractor(BaseAsyncExtractor):
                 {"q": f"{query} {window}", "hl": "en-US", "gl": "US", "ceid": "US:en"},
             )
 
-    async def _extract_reddit(self, client: httpx.AsyncClient) -> list[Post]:
+    async def extract(self, limit_per_feed: int | None = None) -> list[Post]:
         """
-        One request for all subreddits: without authentication Reddit allows very few per minute,
-        so a request per community would return 429 after the first. Its JSON listing answers 403.
-        """
-        url = f"{self.base_url}/r/{'+'.join(self.subreddits)}/new/.rss"
-        return await self._fetch_posts(client, url, "reddit", self.parse_reddit, {"limit": 100})
-
-    async def extract(self, limit_per_sub: int | None = None) -> list[Post]:
-        """
-        Extracts news and community posts in parallel and returns each story once.
-        limit_per_sub caps the items read per feed; by default every item is kept.
+        Extracts news in parallel and returns each story once.
+        limit_per_feed caps the items read per feed; by default every item is kept.
         """
         semaphore = asyncio.Semaphore(GOOGLE_CONCURRENCY)
         client = await self.get_client()
         # Publisher feeds go first: they carry article text, which improves the FinBERT input
         results = await asyncio.gather(
-            *[self._extract_rss(client, url, name, limit_per_sub) for name, url in self.RSS_FEEDS],
-            self._extract_reddit(client),
+            *[self._extract_rss(client, url, name, limit_per_feed) for name, url in self.RSS_FEEDS],
             *[
-                self._extract_google_news(client, semaphore, query, asset, day, limit_per_sub)
+                self._extract_google_news(client, semaphore, query, asset, day, limit_per_feed)
                 for query, asset in self.NEWS_SEARCHES
                 for day in self._search_windows()
             ],

@@ -25,7 +25,6 @@ class BinanceKlinesExtractor(BaseAsyncExtractor):
         self.interval = interval or settings.default_interval
 
     async def _fetch_klines(self, params: dict[str, Any]) -> list[list[Any]]:
-        klines: list[list[Any]]
         try:
             klines = await self.fetch_json(KLINES_ENDPOINT, params=params)
         except (httpx.RequestError, httpx.HTTPStatusError) as exc:
@@ -35,7 +34,7 @@ class BinanceKlinesExtractor(BaseAsyncExtractor):
                 raise
             logger.warning("Binance primary host failed (%s); trying %s", status or repr(exc), fallback)
             klines = await self.fetch_json(KLINES_ENDPOINT, params=params, base_url=fallback)
-        return klines
+        return list(klines)
 
     async def extract(
         self,
