@@ -18,7 +18,12 @@ def isolated_environment(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "bronze_dir", tmp_path / "bronze")
     monkeypatch.setattr(settings, "use_mock_nlp", True)
     reset_nlp_engine()
-    for limiter in (security.read_limiter, security.inference_limiter, security.operations_limiter):
+    for limiter in (
+        security.read_limiter,
+        security.inference_limiter,
+        security.operations_limiter,
+        security.web_runs_limiter,
+    ):
         limiter.reset()
     project_facts.binance_health.cache_clear()
     project_facts.latest_ci_run.cache_clear()

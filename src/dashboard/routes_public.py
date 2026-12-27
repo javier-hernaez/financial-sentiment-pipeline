@@ -5,6 +5,7 @@ Handlers that query DuckDB are plain functions: FastAPI runs those in its thread
 
 import asyncio
 import io
+import threading
 from typing import Annotated, Any
 
 import polars as pl
@@ -26,6 +27,9 @@ from .security import limit_inference, limit_reads
 router = APIRouter()
 SymbolParam = Annotated[str, Query(pattern=SYMBOL_PATTERN, description="Asset ticker (e.g. BTCUSDT)")]
 
+
+# Texts being classified or waiting for it. Past these, a flood would only pile up threads
+inference_slots = threading.BoundedSemaphore(8)
 
 MAX_EXPORT_HOURS = 24 * 366
 ExportHours = Annotated[int, Query(ge=1, le=MAX_EXPORT_HOURS, description="Hours to export, a year by default")]
@@ -150,4 +154,11 @@ def _classify(text: str) -> Prediction:
 @router.post("/api/analyze-text", tags=["NLP Engine"], dependencies=[limit_inference])
 def analyze_text(request: AnalyzeTextRequest) -> Prediction:
     """Classifies the sentiment of one text with the same engine the pipeline uses."""
-    return _classify(request.text)
+    if not inference_slots.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503, detail="The model is busy. Please retry in a few seconds.", headers={"Retry-After": "5"}
+        )
+    try:
+        return _classify(request.text)
+    finally:
+        inference_slots.release()

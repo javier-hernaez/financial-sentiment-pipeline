@@ -14,7 +14,7 @@ authors = [
 # Compatible ranges. The exact versions that were tested are in requirements.lock.
 dependencies = [
     "httpx>=0.27.0",
-    "fastapi>=0.115.0",
+    "fastapi>=0.165.0",
     "uvicorn[standard]>=0.28.0",
     "polars>=1.21.0",
     "pyarrow>=14.0.0",
