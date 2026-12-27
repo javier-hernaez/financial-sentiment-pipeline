@@ -1,5 +1,6 @@
 """Regression tests for configuration, retry and signal bugs."""
 
+import re
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from src.extractors import base
 from src.extractors.base import BaseAsyncExtractor
 from src.extractors.binance import BinanceKlinesExtractor
 from src.extractors.news import NewsExtractor
+from src.nlp.finbert_engine import PINNED_REVISIONS
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 
 
@@ -257,6 +259,24 @@ def test_signal_rules(close, sentiment, signal):
     row = QuantSignalsEngine.calculate_signals(df).to_dicts()[0]
     assert row["alpha_signal"] == signal
     assert "signal_confidence" not in row
+
+
+def _pinned(name: str) -> dict[str, str]:
+    text = (PROJECT_ROOT / name).read_text(encoding="utf-8")
+    return dict(re.findall(r"^([a-z0-9][a-z0-9.-]*)==([^\s;\\]+)", text, re.MULTILINE))
+
+
+def test_the_image_installs_the_versions_that_were_tested():
+    tested = _pinned("requirements.lock")
+    image = _pinned("requirements.docker.lock")
+    assert {"torch", "transformers", "fastapi"} <= image.keys()
+    # PyTorch's CPU build has the version of the release it comes from, with a suffix
+    assert {name: version.removesuffix("+cpu") for name, version in image.items()} == {n: tested[n] for n in image}
+
+
+def test_the_image_brings_the_model_revision_that_the_code_loads():
+    dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert f"ARG FINBERT_REVISION={PINNED_REVISIONS['ProsusAI/finbert']}\n" in dockerfile
 
 
 def test_repository_keeps_shell_scripts_lf():
