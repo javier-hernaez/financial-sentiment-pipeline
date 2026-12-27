@@ -72,7 +72,10 @@ La web es pública y permite lanzar ejecuciones, así que hay que acotar lo que 
 
 - `API_SECRET_KEY` solo la conoce el servidor de Next.js (`app/api/admin/[...slug]/route.ts`); nunca llega al navegador.
 - Ese proxy solo deja pasar una lista cerrada de rutas (`lib/adminRoutes.ts`): las lecturas y las acciones que ofrece la propia web.
-- Solo puede haber una ejecución a la vez, y hay un límite de peticiones por cliente.
+- Solo puede haber una ejecución a la vez y, desde la web, 30 por hora entre todos los visitantes, porque cada una pide sus titulares a Google News y a dos docenas de medios. Las programadas no cuentan.
+- Hay un límite de peticiones por cliente, que en IPv6 es por red, y topes para los textos que se clasifican a la vez, para lo que se envía y para lo que contesta cada fuente.
+- Las páginas solo ejecutan los scripts que llevan el *nonce* de esa respuesta (`frontend/src/proxy.ts`). `/docs` usa una versión fija de Swagger UI y el navegador comprueba su huella antes de ejecutarla.
+- Desde SQL no se llega a otros ficheros ni a la red: DuckDB se abre con el acceso externo cerrado. FinBERT se carga siempre en la misma revisión y solo en formato *safetensors*, que no puede llevar código.
 - Dentro del contenedor la API escucha en `127.0.0.1` y solo confía en `X-Forwarded-For` si viene del proxy local.
 - En producción la API no arranca con la clave por defecto; `start.sh` genera una aleatoria si no hay ninguna configurada.
 

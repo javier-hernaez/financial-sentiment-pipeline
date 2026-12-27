@@ -15,11 +15,11 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-  {
-    // Hugging Face Spaces shows the app inside an iframe, so framing stays open to it and nobody else
-    key: 'Content-Security-Policy',
-    value: "frame-ancestors 'self' https://huggingface.co https://*.hf.space; base-uri 'self'; object-src 'none'; form-action 'self'",
-  },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  // For data and files, which have nothing to load. Pages replace it with theirs in src/proxy.ts. None of this
+  // reaches what comes through the rewrites below: the API sets its own headers
+  { key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'none'" },
 ];
 
 const nextConfig = {
@@ -28,9 +28,13 @@ const nextConfig = {
   // The Docker build sets NEXT_STANDALONE=1 to emit a minimal self-contained server (.next/standalone).
   // Local `next start` keeps the default output. Rewrites below are resolved at build time.
   output: process.env.NEXT_STANDALONE === '1' ? 'standalone' : undefined,
+  // No page uses next/image, whose endpoint would resize pictures for whoever asked and keep them on disk
+  images: { unoptimized: true, maximumDiskCacheSize: 0 },
   experimental: {
     // Rewrites drop a request after 30 s by default, and the first /api/analyze-text may wait for the model to load
     proxyTimeout: 2 * 60 * 1000,
+    // Next keeps every request body in memory up to this size, 10 MB by default. src/proxy.ts has a lower limit
+    proxyClientMaxBodySize: 256 * 1024,
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
