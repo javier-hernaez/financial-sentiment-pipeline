@@ -4,8 +4,10 @@ Handlers that query DuckDB are plain functions: FastAPI runs those in its thread
 """
 
 import asyncio
+import io
 from typing import Annotated, Any
 
+import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
@@ -23,6 +25,24 @@ from .security import limit_inference, limit_reads
 
 router = APIRouter()
 SymbolParam = Annotated[str, Query(pattern=SYMBOL_PATTERN, description="Asset ticker (e.g. BTCUSDT)")]
+
+
+MAX_EXPORT_HOURS = 24 * 366
+ExportHours = Annotated[int, Query(ge=1, le=MAX_EXPORT_HOURS, description="Hours to export, a year by default")]
+
+
+def _gold_with_signals(symbol: str, hours: int) -> pl.DataFrame:
+    with MarketWarehouse() as warehouse:
+        return QuantSignalsEngine.calculate_signals(warehouse.query_gold(symbol=symbol, limit=hours))
+
+
+def _attachment(content: str | bytes, symbol: str, extension: str, media_type: str) -> Response:
+    filename = f"{symbol.lower()}_market_sentiment_gold.{extension}"
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 def _json(body: str) -> Response:
@@ -88,16 +108,17 @@ def get_social_posts(limit: Annotated[int, Query(ge=1, le=200, description="Post
 
 
 @router.get("/api/export-csv", tags=["Quant Terminal"], dependencies=[limit_reads])
-def export_gold_csv(symbol: SymbolParam = "BTCUSDT") -> Response:
-    """Downloads the latest Gold rows of an asset as CSV."""
-    clean_symbol = symbol.upper()
-    with MarketWarehouse() as warehouse:
-        raw_gold = warehouse.query_gold(symbol=clean_symbol, limit=500)
-    return Response(
-        content=QuantSignalsEngine.calculate_signals(raw_gold).write_csv(),
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{clean_symbol.lower()}_market_sentiment_gold.csv"'},
-    )
+def export_gold_csv(symbol: SymbolParam = "BTCUSDT", hours: ExportHours = MAX_EXPORT_HOURS) -> Response:
+    """Downloads the Gold rows of an asset as CSV, newest hour first."""
+    return _attachment(_gold_with_signals(symbol, hours).write_csv(), symbol, "csv", "text/csv")
+
+
+@router.get("/api/export-parquet", tags=["Quant Terminal"], dependencies=[limit_reads])
+def export_gold_parquet(symbol: SymbolParam = "BTCUSDT", hours: ExportHours = MAX_EXPORT_HOURS) -> Response:
+    """Same rows as the CSV with their types kept, ready for Polars, pandas or DuckDB."""
+    buffer = io.BytesIO()
+    _gold_with_signals(symbol, hours).write_parquet(buffer)
+    return _attachment(buffer.getvalue(), symbol, "parquet", "application/vnd.apache.parquet")
 
 
 @router.get("/api/lead-lag", tags=["Quant Terminal"], dependencies=[limit_reads])

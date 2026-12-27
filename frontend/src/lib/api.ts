@@ -117,4 +117,4 @@ export async function analyzeText(text: string): Promise<NlpPrediction> {
   return data;
 }
 
-export const csvExportUrl = (symbol: string) => `${API_BASE}/export-csv?symbol=${encodeURIComponent(symbol)}`;
+export const exportUrl = (format: 'csv' | 'parquet', symbol: string) => `${API_BASE}/export-${format}?symbol=${encodeURIComponent(symbol)}`;

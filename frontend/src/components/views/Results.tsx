@@ -7,7 +7,7 @@ import { IconDownload } from '../Icons';
 import { CHART_TOOLTIP } from '../pipeline/chart';
 import { LeadLagChart } from '../pipeline/LeadLagChart';
 import { Empty, ErrorNote, Figure, FigureGrid, LinkButton, PageHeader, Section, Segmented, Skeleton } from '../ui';
-import { csvExportUrl, fetchGold, fetchTableData } from '@/lib/api';
+import { exportUrl, fetchGold, fetchTableData } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useLocale } from '@/lib/i18n';
 import { assetOptions, assetShort, dateTime, hourLabel, num, relative, signed, weightedSentiment } from '@/lib/format';
@@ -155,8 +155,11 @@ export function Results() {
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label={t('Activo', 'Asset')} value={asset} onChange={setAsset} options={assetOptions(assets)} />
           <Segmented label={t('Ventana', 'Window')} value={hours} onChange={setHours} options={[{ value: '24', label: '24 h' }, { value: '48', label: '48 h' }, { value: '168', label: '7 d' }]} />
-          <LinkButton href={csvExportUrl(asset)} size="sm">
+          <LinkButton href={exportUrl('csv', asset)} size="sm">
             <IconDownload className="h-3.5 w-3.5" /> CSV
+          </LinkButton>
+          <LinkButton href={exportUrl('parquet', asset)} size="sm">
+            <IconDownload className="h-3.5 w-3.5" /> Parquet
           </LinkButton>
         </div>
       </PageHeader>

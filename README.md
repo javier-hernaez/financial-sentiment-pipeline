@@ -52,6 +52,8 @@ No detienen la ejecución: describen los datos, y las reglas que no se cumplen q
 
 Con los datos de la demo a finales de diciembre de 2026, solo BTC se sale de esa banda, por muy poco (0,07) y hacia atrás: los titulares se parecen al precio de las horas anteriores y no dicen nada de las siguientes. En ETH y SOL no hay relación apreciable.
 
+La tabla Gold completa se puede descargar en CSV o en Parquet (`/api/export-csv` y `/api/export-parquet`).
+
 ## Decisiones que condicionan el diseño
 
 DuckDB admite un solo proceso escritor por archivo, y de ahí salen varias cosas:

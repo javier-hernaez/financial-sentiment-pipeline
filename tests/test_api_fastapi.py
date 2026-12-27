@@ -1,11 +1,15 @@
 """Integration tests of the public and admin HTTP API."""
 
+from datetime import UTC, datetime, timedelta
+
+import polars as pl
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.configs.settings import settings
 from src.dashboard import project_facts
 from src.dashboard.server import app
+from src.storage import MarketWarehouse
 
 
 async def test_health_and_status_endpoints(client):
@@ -53,6 +57,45 @@ async def test_gold_and_csv_export(client):
     assert res_csv.status_code == 200
     assert "text/csv" in res_csv.headers["content-type"]
     assert 'filename="btcusdt_market_sentiment_gold.csv"' in res_csv.headers["content-disposition"]
+
+
+async def test_exports_carry_the_requested_hours_in_both_formats(client):
+    start = datetime(2026, 9, 1, tzinfo=UTC)
+    candles = [
+        {
+            "source": "binance",
+            "asset_ticker": "BTCUSDT",
+            "interval": "1h",
+            "timestamp_open_ms": int(hour.timestamp() * 1000),
+            "timestamp_close_ms": int(hour.timestamp() * 1000) + 3_599_999,
+            "datetime_open_utc": hour.isoformat(),
+            "datetime_close_utc": hour.isoformat(),
+            "timestamp_hour": hour.strftime("%Y-%m-%d %H:00:00"),
+            "open_price": 100.0,
+            "high_price": 110.0,
+            "low_price": 90.0,
+            "close_price": 105.0,
+            "volume": 1.0,
+            "quote_volume": 1.0,
+            "trades_count": 1,
+        }
+        for hour in (start + timedelta(hours=i) for i in range(600))
+    ]
+    with MarketWarehouse() as warehouse:
+        warehouse.upsert_market_prices(pl.DataFrame(candles))
+
+    # It used to stop at 500 rows without saying so
+    everything = await client.get("/api/export-csv")
+    assert len(pl.read_csv(everything.content)) == 600
+
+    parquet = await client.get("/api/export-parquet?symbol=btcusdt&hours=24")
+    assert parquet.headers["content-type"] == "application/vnd.apache.parquet"
+    assert 'filename="btcusdt_market_sentiment_gold.parquet"' in parquet.headers["content-disposition"]
+    rows = pl.read_parquet(parquet.content)
+    csv = pl.read_csv((await client.get("/api/export-csv?hours=24")).content)
+    assert rows.columns == csv.columns
+    assert rows["timestamp_hour"].to_list() == csv["timestamp_hour"].to_list()
+    assert len(rows) == 24
 
 
 async def test_lead_lag_and_data_checks_answer_on_an_empty_warehouse(client):
@@ -120,6 +163,8 @@ async def test_diagnostics_reports_each_subsystem(client, admin_headers, monkeyp
         "/api/export-csv?symbol=../../etc",
         "/api/social-posts?limit=0",
         "/api/gold?limit=100000",
+        "/api/export-csv?hours=0",
+        "/api/export-parquet?hours=1000000",
         "/api/lead-lag?symbol=BTC'--",
         "/api/lead-lag?days=1",
         "/api/lead-lag?max_lag=500",
