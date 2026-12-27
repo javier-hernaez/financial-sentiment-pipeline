@@ -55,6 +55,15 @@ async def test_gold_and_csv_export(client):
     assert 'filename="btcusdt_market_sentiment_gold.csv"' in res_csv.headers["content-disposition"]
 
 
+async def test_lead_lag_and_data_checks_answer_on_an_empty_warehouse(client):
+    lead_lag = await client.get("/api/lead-lag?symbol=ethusdt&days=30&max_lag=6")
+    assert lead_lag.json() == {"asset": "ETHUSDT", "days": 30, "max_lag": 6, "points": []}
+
+    checks = (await client.get("/api/data-checks")).json()["checks"]
+    assert {c["status"] for c in checks} == {"no_data"}
+    assert {"name", "severity", "status", "violations", "examined", "sample"} == set(checks[0])
+
+
 async def test_runs_and_lineage_endpoints(client, admin_headers):
     assert (await client.get("/api/admin/runs")).status_code == 401
 
@@ -111,6 +120,9 @@ async def test_diagnostics_reports_each_subsystem(client, admin_headers, monkeyp
         "/api/export-csv?symbol=../../etc",
         "/api/social-posts?limit=0",
         "/api/gold?limit=100000",
+        "/api/lead-lag?symbol=BTC'--",
+        "/api/lead-lag?days=1",
+        "/api/lead-lag?max_lag=500",
     ],
 )
 async def test_invalid_public_input_is_rejected_not_reinterpreted(client, url):

@@ -103,6 +103,14 @@ export interface DataCheck {
   sample: string | null;
 }
 
+export interface LeadLag {
+  asset: string;
+  days: number;
+  max_lag: number;
+  /** One per lag in hours. Positive: the return is of a later hour than the sentiment */
+  points: { lag: number; correlation: number | null; pairs: number; band: number }[];
+}
+
 export interface CatalogTable {
   name: string;
   kind: 'table' | 'view';

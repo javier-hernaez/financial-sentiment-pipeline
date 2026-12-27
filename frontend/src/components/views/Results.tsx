@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAssets } from '../AppContext';
 import { IconDownload } from '../Icons';
+import { CHART_TOOLTIP } from '../pipeline/chart';
+import { LeadLagChart } from '../pipeline/LeadLagChart';
 import { Empty, ErrorNote, Figure, FigureGrid, LinkButton, PageHeader, Section, Segmented, Skeleton } from '../ui';
 import { csvExportUrl, fetchGold, fetchTableData } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -28,12 +30,6 @@ function Summary({ rows }: { rows: GoldRecord[] }) {
     </FigureGrid>
   );
 }
-
-const TOOLTIP = {
-  contentStyle: { background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10, fontSize: 12, color: 'var(--ink)' },
-  labelStyle: { color: 'var(--ink-2)' },
-  itemStyle: { color: 'var(--ink)' },
-};
 
 // Same width on both charts, so their hours line up vertically
 const AXIS_WIDTH = 68;
@@ -62,7 +58,7 @@ function Charts({ rows }: { rows: GoldRecord[] }) {
               <XAxis dataKey="label" hide />
               <YAxis orientation="right" domain={['auto', 'auto']} tick={tick} tickLine={false} axisLine={false} width={AXIS_WIDTH} tickFormatter={(v) => num(v, locale)} />
               <Area type="monotone" dataKey="close_price" name={t('Cierre', 'Close')} stroke="var(--line)" strokeWidth={2} fill="url(#price-fill)" activeDot={{ r: 4, fill: 'var(--line)', stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} />
-              <Tooltip {...TOOLTIP} cursor={{ stroke: 'var(--ink-3)' }} formatter={(value, name) => [num(Number(value), locale, 2), name]} />
+              <Tooltip {...CHART_TOOLTIP} cursor={{ stroke: 'var(--ink-3)' }} formatter={(value, name) => [num(Number(value), locale, 2), name]} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -88,7 +84,7 @@ function Charts({ rows }: { rows: GoldRecord[] }) {
                   <Cell key={d.timestamp_hour} fill={(d.avg_hourly_sentiment ?? 0) >= 0 ? 'var(--pos)' : 'var(--neg)'} />
                 ))}
               </Bar>
-              <Tooltip {...TOOLTIP} cursor={{ fill: 'var(--sunken)' }} formatter={(value, name) => [value === null || value === undefined ? t('Sin titulares', 'No headlines') : signed(Number(value), locale, 3), name]} />
+              <Tooltip {...CHART_TOOLTIP} cursor={{ fill: 'var(--sunken)' }} formatter={(value, name) => [value === null || value === undefined ? t('Sin titulares', 'No headlines') : signed(Number(value), locale, 3), name]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -178,6 +174,10 @@ export function Results() {
         {rows.length > 1 && (
           <Charts rows={rows} />
         )}
+      </Section>
+
+      <Section id="lead-lag" title={t('¿Los titulares van antes que el precio?', 'Do headlines come before the price?')}>
+        <LeadLagChart asset={asset} />
       </Section>
 
       <Section id="headlines" title={t('Titulares que alimentan el cálculo', 'Headlines behind the numbers')}>

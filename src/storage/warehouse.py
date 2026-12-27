@@ -11,6 +11,7 @@ from typing import Any, ClassVar, cast
 import duckdb
 import polars as pl
 
+from ..analytics.lead_lag import lead_lag
 from ..configs.settings import settings
 from .checks import run_checks
 from .schema import DDL
@@ -256,6 +257,10 @@ class MarketWarehouse:
             f"SELECT * FROM gold_hourly_market_sentiment {where} ORDER BY timestamp_hour DESC LIMIT ?",  # noqa: S608
             [*params, limit],
         )
+
+    def lead_lag(self, asset: str, days: int, max_lag: int) -> dict[str, Any]:
+        """Correlation between the sentiment of each hour and the returns around it."""
+        return lead_lag(self.conn, asset.upper(), days, max_lag)
 
     def distinct_assets(self) -> list[str]:
         """Assets with candles, which are the assets Gold has rows for."""

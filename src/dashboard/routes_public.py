@@ -100,6 +100,17 @@ def export_gold_csv(symbol: SymbolParam = "BTCUSDT") -> Response:
     )
 
 
+@router.get("/api/lead-lag", tags=["Quant Terminal"], dependencies=[limit_reads])
+def get_lead_lag(
+    symbol: SymbolParam = "BTCUSDT",
+    days: Annotated[int, Query(ge=7, le=365, description="Days of history to use")] = 90,
+    max_lag: Annotated[int, Query(ge=1, le=48, description="Hours to shift in each direction")] = 12,
+) -> dict[str, Any]:
+    """Correlation of each hour's sentiment with the returns of the hours before (negative lags) and after it."""
+    with MarketWarehouse() as warehouse:
+        return warehouse.lead_lag(symbol, days, max_lag)
+
+
 @router.get("/api/data-checks", tags=["General"], dependencies=[limit_reads])
 def get_data_checks() -> dict[str, Any]:
     """Data checks evaluated on the warehouse as it is right now."""

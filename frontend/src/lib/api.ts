@@ -3,6 +3,7 @@ import {
   DataCheck,
   Diagnostics,
   GoldRecord,
+  LeadLag,
   Lineage,
   NlpPrediction,
   PipelineRun,
@@ -64,6 +65,8 @@ export const fetchLineage = (signal?: AbortSignal) => get<Lineage>('/admin/linea
 export const fetchQuality = (signal?: AbortSignal) => get<ProjectQuality>('/project/quality', signal);
 
 export const fetchDataChecks = (signal?: AbortSignal) => get<{ checks: DataCheck[] }>('/data-checks', signal).then((r) => r.checks);
+
+export const fetchLeadLag = (symbol: string, signal?: AbortSignal) => get<LeadLag>(`/lead-lag?symbol=${encodeURIComponent(symbol)}`, signal);
 
 export const fetchRuns = (limit = 20, signal?: AbortSignal) =>
   get<{ runs: PipelineRun[] }>(`/admin/runs?limit=${limit}`, signal).then((r) => r.runs);

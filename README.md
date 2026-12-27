@@ -46,6 +46,12 @@ Al terminar cada ejecución se evalúan diez reglas en SQL sobre el almacén (`s
 
 No detienen la ejecución: describen los datos, y las reglas que no se cumplen quedan apuntadas en `pipeline_runs`. La de las fuentes calladas existe porque Reddit cerró sus RSS públicos en noviembre de 2026 y el extractor siguió registrando un 404 cada hora durante semanas sin que se notara. Ya no se consulta; sus titulares anteriores se conservan.
 
+## ¿Los titulares van antes que el precio?
+
+`/api/lead-lag` calcula la correlación entre el sentimiento de cada hora y el retorno de las horas de alrededor, desfase a desfase, junto a la banda en la que caería el 95 % de las veces si no hubiera relación. Une las series por la hora y no por el número de fila, para que una vela perdida no desplace el resto, y no da resultado con menos de 30 pares.
+
+Con los datos de la demo a finales de diciembre de 2026, solo BTC se sale de esa banda, por muy poco (0,07) y hacia atrás: los titulares se parecen al precio de las horas anteriores y no dicen nada de las siguientes. En ETH y SOL no hay relación apreciable.
+
 ## Decisiones que condicionan el diseño
 
 DuckDB admite un solo proceso escritor por archivo, y de ahí salen varias cosas:
@@ -141,7 +147,7 @@ src/
   storage/      Lago Bronze, esquema, almacén DuckDB y comprobaciones
   nlp/          Limpieza de texto, FinBERT y motor heurístico
   pipeline/     Orquestador
-  analytics/    Retornos, volatilidad y momento del sentimiento
+  analytics/    Retornos, volatilidad, momento del sentimiento y desfases
   dashboard/    API: rutas, seguridad y ejecuciones en segundo plano
   main.py       CLI
 frontend/       Web en Next.js
