@@ -8,6 +8,7 @@ import pytest
 
 from src.analytics.quant_signals import QuantSignalsEngine
 from src.configs.settings import PROJECT_ROOT, Settings
+from src.extractors import base
 from src.extractors.base import BaseAsyncExtractor
 from src.extractors.binance import BinanceKlinesExtractor
 from src.extractors.news import NewsExtractor
@@ -98,6 +99,29 @@ async def test_fetch_json_does_not_retry_errors_that_will_not_change(no_sleep, s
         await extractor.fetch_json("/x")
     await extractor.close()
     assert len(calls) == 1
+
+
+async def test_fetch_json_gives_up_on_an_endless_answer(no_sleep, monkeypatch):
+    monkeypatch.setattr(base, "MAX_RESPONSE_CHARS", 1000)
+    calls = []
+    sent = []
+
+    async def endless():
+        while True:
+            sent.append(1)
+            yield b"0" * 100
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, content=endless())
+
+    extractor = _extractor(handler, name="dummy", base_url="http://dummy.test", max_retries=3)
+    with pytest.raises(base.ResponseTooLargeError):
+        await extractor.fetch_json("/x")
+    await extractor.close()
+    # It stops reading there and then, and a second attempt would only be more of the same
+    assert len(calls) == 1
+    assert len(sent) == 11
 
 
 KLINE = [1710000000000, "1", "2", "0.5", "1.5", "10", 1710003599999, "15", 5, "0", "0", "0"]

@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 
 _WORD_RE = re.compile(r"\b[\w-]+\b")
 
+# The commit of each model on the Hugging Face Hub that was tested. Under the same name, its files can change any day.
+PINNED_REVISIONS = {"ProsusAI/finbert": "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"}
+
 MAX_TOKENS = 96
 TRANSFORMER = "transformer"
 HEURISTIC = "heuristic"
@@ -80,9 +83,13 @@ class FinBERTEngine:
         try:
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-            logger.info("Loading tokenizer and weights for %s", self.model_name)
-            tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-            model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
+            logger.info("Loading %s", self.model_name)
+            revision = PINNED_REVISIONS.get(self.model_name, "main")
+            tokenizer = AutoTokenizer.from_pretrained(self.model_name, revision=revision)
+            # Safetensors only: the older format is a pickle, and loading one runs whatever code it carries
+            model = AutoModelForSequenceClassification.from_pretrained(
+                self.model_name, revision=revision, use_safetensors=True
+            )
             model.eval()
         except Exception as exc:
             logger.warning("FinBERT unavailable (%s); using the heuristic engine", exc)

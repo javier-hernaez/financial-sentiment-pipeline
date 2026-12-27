@@ -11,13 +11,13 @@ from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
-from xml.etree.ElementTree import Element
+from xml.etree.ElementTree import Element  # nosemgrep: use-defused-xml - only the type; defusedxml does the parsing
 
 import defusedxml.ElementTree as ET
 import httpx
 from defusedxml.common import DefusedXmlException
 
-from .base import BaseAsyncExtractor
+from .base import BaseAsyncExtractor, read_text
 
 logger = logging.getLogger(__name__)
 
@@ -320,15 +320,16 @@ class NewsExtractor(BaseAsyncExtractor):
     ) -> list[Post]:
         """Fetches and parses one feed. A failing source is logged and skipped, never stopping the others."""
         try:
-            res = await client.get(url, params=params)
+            async with client.stream("GET", url, params=params) as res:
+                if res.status_code != 200:
+                    logger.warning("%s: HTTP %d", label, res.status_code)
+                    return []
+                feed = await read_text(res)
         except httpx.RequestError as exc:
             logger.warning("%s: %s", label, type(exc).__name__)
             return []
-        if res.status_code != 200:
-            logger.warning("%s: HTTP %d", label, res.status_code)
-            return []
         try:
-            return parse(res.text)
+            return parse(feed)
         except (ET.ParseError, DefusedXmlException) as exc:
             logger.warning("%s: invalid XML (%s)", label, exc)
             return []

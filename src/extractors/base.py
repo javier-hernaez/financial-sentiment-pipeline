@@ -1,6 +1,7 @@
 """Base asynchronous extractor with exponential backoff and rate-limit resilience."""
 
 import asyncio
+import json
 import logging
 import random
 from abc import ABC, abstractmethod
@@ -14,6 +15,24 @@ logger = logging.getLogger(__name__)
 
 # Worth another attempt. Any other 4xx (bad symbol, geo-block...) will answer the same way next time.
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+# Several times the largest feed there is
+MAX_RESPONSE_CHARS = 20_000_000
+
+
+class ResponseTooLargeError(httpx.RequestError):
+    """A source is sending far more than any of them should, and it would all end up in memory."""
+
+
+async def read_text(response: httpx.Response) -> str:
+    """The text of a streamed response, up to a size. Counted once decompressed: that is what takes up memory."""
+    parts: list[str] = []
+    size = 0
+    async for part in response.aiter_text():
+        size += len(part)
+        if size > MAX_RESPONSE_CHARS:
+            raise ResponseTooLargeError(f"More than {MAX_RESPONSE_CHARS} characters from {response.url.host}")
+        parts.append(part)
+    return "".join(parts)
 
 
 class BaseAsyncExtractor(ABC):
@@ -88,7 +107,10 @@ class BaseAsyncExtractor(ABC):
         for attempt in range(1, self.max_retries + 1):
             last_attempt = attempt == self.max_retries
             try:
-                response = await client.get(url, params=params, headers=headers)
+                async with client.stream("GET", url, params=params, headers=headers) as response:
+                    body = await read_text(response)
+            except ResponseTooLargeError:
+                raise
             except httpx.RequestError as exc:
                 if last_attempt:
                     raise
@@ -97,7 +119,7 @@ class BaseAsyncExtractor(ABC):
             else:
                 if response.status_code not in RETRYABLE_STATUS or last_attempt:
                     response.raise_for_status()
-                    return response.json()
+                    return json.loads(body)
                 delay = self._retry_after_seconds(response.headers.get("Retry-After")) or self._backoff_seconds(attempt)
                 reason = f"HTTP {response.status_code}"
 
