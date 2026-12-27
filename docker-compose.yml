@@ -52,14 +52,19 @@ services:
     cpus: 0.5
     pids_limit: 64
 
+# The ranges are small and fixed because Docker, left to itself, gives a whole /16 to each network and only has
+# fifteen: a server with a handful of apps runs out of them.
 networks:
   # Publishes the web. Without address translation, nothing that starts here gets an answer from the Internet
   web:
     driver_opts:
       com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam: { config: [{ subnet: 10.77.30.0/28 }] }
   # Only these two containers: not even the machine they run on is in it. Needs Docker 28 or later
   pipeline:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam: { config: [{ subnet: 10.77.30.16/28 }] }
   internet:
+    ipam: { config: [{ subnet: 10.77.30.32/28 }] }
