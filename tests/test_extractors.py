@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from src.extractors import BinanceKlinesExtractor, SocialRedditExtractor
+from src.extractors import BinanceKlinesExtractor, NewsExtractor
 from src.nlp.cleaner import TextCleaner
 
 
@@ -17,7 +17,7 @@ def test_text_cleaner():
 
 
 def test_social_detect_asset_ticker():
-    extractor = SocialRedditExtractor()
+    extractor = NewsExtractor()
     assert extractor.detect_asset_ticker("Huge Bitcoin breakout incoming!") == "BTCUSDT"
     assert extractor.detect_asset_ticker("Ethereum ETF approved today") == "ETHUSDT"
     assert extractor.detect_asset_ticker("Solana TPS hits new all time high") == "SOLUSDT"
@@ -86,13 +86,13 @@ async def test_binance_extractor_mocked(monkeypatch):
 @pytest.mark.network
 @pytest.mark.asyncio
 async def test_social_fallback_resilience():
-    extractor = SocialRedditExtractor()
+    extractor = NewsExtractor()
     try:
-        posts = await extractor.extract(limit_per_sub=5)
+        posts = await extractor.extract(limit_per_feed=5)
     finally:
         await extractor.close()
     if not posts:
-        pytest.skip("No RSS/Reddit sources reachable from this environment")
+        pytest.skip("No news sources reachable from this environment")
     assert "title" in posts[0]
     assert "timestamp_hour" in posts[0]
     assert "asset_ticker" in posts[0]
@@ -105,15 +105,9 @@ GOOGLE_NEWS_FEED = """<rss><channel>
 <pubDate>Sun, 08 Nov 2026 10:00:00 GMT</pubDate><source url="https://theblock.co">The Block</source></item>
 </channel></rss>"""
 
-REDDIT_FEED = """<feed xmlns="http://www.w3.org/2005/Atom">
-<entry><author><name>/u/someone</name></author><category term="ethereum" label="r/ethereum"/>
-<content type="html">&lt;div&gt;Fees are down&lt;/div&gt; submitted by &lt;a href="x"&gt;/u/someone&lt;/a&gt; [link]</content>
-<id>t3_abc</id><published>2026-11-08T09:30:00+00:00</published><title>Gas is cheap today</title></entry>
-</feed>"""
-
 
 def test_parse_google_news_strips_publisher_and_uses_real_date():
-    first, second = SocialRedditExtractor.parse_google_news(GOOGLE_NEWS_FEED, fallback_asset="SOLUSDT")
+    first, second = NewsExtractor.parse_google_news(GOOGLE_NEWS_FEED, fallback_asset="SOLUSDT")
 
     assert first["title"] == "Bitcoin slides below support"
     assert first["subreddit"] == "CoinDesk"
@@ -130,24 +124,12 @@ def test_parse_rss_also_reads_atom_feeds():
     <author><name>Ana</name></author><published>2026-11-08T09:30:00Z</published></entry>
     </feed>"""
 
-    post = SocialRedditExtractor.parse_rss(feed, "blockworks")[0]
+    post = NewsExtractor.parse_rss(feed, "decrypt")[0]
 
-    assert post["source"] == "blockworks"
+    assert post["source"] == "decrypt"
     assert post["asset_ticker"] == "SOLUSDT"
     assert post["text_body"] == "Cheaper again"
     assert post["author"] == "Ana"
-    assert post["timestamp_hour"] == "2026-11-08 09:00:00"
-
-
-def test_parse_reddit_atom_feed():
-    post = SocialRedditExtractor.parse_reddit(REDDIT_FEED)[0]
-
-    assert post["source"] == "reddit"
-    assert post["post_id"] == "t3_abc"
-    assert post["subreddit"] == "ethereum"
-    assert post["asset_ticker"] == "ETHUSDT"
-    assert post["author"] == "someone"
-    assert post["text_body"] == "Fees are down"
     assert post["timestamp_hour"] == "2026-11-08 09:00:00"
 
 
@@ -158,9 +140,9 @@ def test_deduplicate_counts_one_story_once_and_keeps_the_first():
         {"post_id": "decrypt_1", "title": "Solana outage ends", "text_body": ""},
     ]
 
-    assert [p["post_id"] for p in SocialRedditExtractor.deduplicate(posts)] == ["coindesk_1", "decrypt_1"]
+    assert [p["post_id"] for p in NewsExtractor.deduplicate(posts)] == ["coindesk_1", "decrypt_1"]
 
 
 @pytest.mark.parametrize("hours, windows", [(24, 1), (72, 4), (168, 8), (100000, 31)])
 def test_search_windows_follow_the_requested_hours(hours, windows):
-    assert len(SocialRedditExtractor(lookback_hours=hours)._search_windows()) == windows
+    assert len(NewsExtractor(lookback_hours=hours)._search_windows()) == windows

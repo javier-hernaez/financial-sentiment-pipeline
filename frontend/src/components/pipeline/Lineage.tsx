@@ -91,10 +91,9 @@ export function Lineage() {
           <Row left={t('Velas OHLCV', 'OHLCV candles')} right={d.sources.binance.interval} />
           <Row left={t('Activos', 'Assets')} right={d.sources.binance.assets.map(assetShort).join(', ')} />
         </Node>
-        <Node name={t('Noticias y Reddit', 'News and Reddit')}>
+        <Node name={t('Noticias', 'News')}>
           <Row left={t('Búsquedas en Google News', 'Google News searches')} right={d.sources.social.news_searches.length} />
           <Row left={t('Feeds de medios', 'Publisher feeds')} right={d.sources.social.rss_feeds.length} />
-          <Row left="Subreddits" right={d.sources.social.subreddits.length} />
         </Node>
       </Stage>
       <Flow active={flowing} />

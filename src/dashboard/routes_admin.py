@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 
 from ..configs.settings import settings
-from ..extractors import SocialRedditExtractor
+from ..extractors import NewsExtractor
 from ..pipeline.orchestrator import MarketIntelligencePipeline
 from ..storage import BronzeDataLake, MarketWarehouse
 from ..storage.warehouse import BROWSABLE_TABLES
@@ -92,9 +92,8 @@ def get_lineage() -> dict[str, Any]:
                 "assets": settings.supported_assets,
             },
             "social": {
-                "subreddits": SocialRedditExtractor.DEFAULT_SUBREDDITS,
-                "rss_feeds": [name for name, _ in SocialRedditExtractor.RSS_FEEDS],
-                "news_searches": [query for query, _ in SocialRedditExtractor.NEWS_SEARCHES],
+                "rss_feeds": [name for name, _ in NewsExtractor.RSS_FEEDS],
+                "news_searches": [query for query, _ in NewsExtractor.NEWS_SEARCHES],
             },
             "retries": {
                 "max_retries": settings.max_retries,

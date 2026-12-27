@@ -4,6 +4,7 @@ import { useLocale } from '@/lib/i18n';
 import { assetShort, dateTime, num, relative, seconds } from '@/lib/format';
 import { PipelineRun } from '@/types';
 import { cx } from '../ui';
+import { CHECK_LABELS } from './content';
 
 type Row = { key: string; label: string; did: string; secs: number };
 
@@ -48,11 +49,15 @@ export function triggerLabel(triggeredBy: string, t: (es: string, en: string) =>
   return t('desde la CLI', 'from the CLI');
 }
 
+/** Names of the data checks a run left without passing. None when they all passed or were not evaluated. */
+export const failedChecks = (run: PipelineRun) => run.failed_checks?.split(',').filter(Boolean) ?? [];
+
 /** Stages run one after another, so each bar starts where the previous one ended. */
 export function RunSummary({ run }: { run: PipelineRun }) {
   const { t, locale } = useLocale();
   const rows = useStageRows(run);
   const total = rows.reduce((sum, r) => sum + r.secs, 0) || 0.001;
+  const warnings = failedChecks(run);
 
   return (
     <div>
@@ -69,6 +74,12 @@ export function RunSummary({ run }: { run: PipelineRun }) {
 
       {run.status === 'failed' && run.error && (
         <p className="mb-3 wrap-break-word rounded-lg bg-sunken px-3 py-2 font-mono text-xs text-bad">{run.error}</p>
+      )}
+
+      {warnings.length > 0 && (
+        <p className="mb-3 rounded-lg bg-sunken px-3 py-2 text-xs text-ink-2">
+          <span className="font-semibold text-warn">{t('No se cumplió:', 'Did not pass:')}</span> {warnings.map((name) => CHECK_LABELS[name]?.[locale] ?? name).join(' · ')}
+        </p>
       )}
 
       {rows.length > 0 && (

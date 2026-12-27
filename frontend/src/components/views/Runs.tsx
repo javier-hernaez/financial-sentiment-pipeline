@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useApp, useAssets } from '../AppContext';
 import { IconPlay, IconRefresh } from '../Icons';
-import { RunStatus, RunSummary, stageLabel } from '../pipeline/RunSummary';
+import { RunStatus, RunSummary, failedChecks, stageLabel } from '../pipeline/RunSummary';
 import { Button, Elapsed, Empty, ErrorNote, PageHeader, Section, Segmented, Skeleton, cx } from '../ui';
 import { useLocale } from '@/lib/i18n';
 import { assetOptions, assetShort, dateTime, num, relative, seconds } from '@/lib/format';
@@ -23,6 +23,7 @@ function History({ runs }: { runs: PipelineRun[] }) {
     <ul className="divide-y divide-rule">
       {runs.map((r) => {
         const expanded = open === r.run_id;
+        const warnings = failedChecks(r).length;
         return (
           <li key={r.run_id}>
             <button
@@ -41,7 +42,10 @@ function History({ runs }: { runs: PipelineRun[] }) {
               <span className="text-ink-2">
                 {stageLabel(r.stage, t)} · {assetShort(r.symbol)}
               </span>
-              <span className="truncate text-xs text-ink-2 lg:text-sm">{r.status === 'failed' ? r.error : rows(r) || '—'}</span>
+              <span className="truncate text-xs text-ink-2 lg:text-sm">
+                {r.status === 'failed' ? r.error : rows(r) || '—'}
+                {warnings > 0 && <span className="text-warn"> · {t(`${warnings} ${warnings === 1 ? 'aviso' : 'avisos'} en los datos`, `${warnings} data ${warnings === 1 ? 'warning' : 'warnings'}`)}</span>}
+              </span>
               <span className="text-right text-ink-2">{seconds(r.elapsed_seconds, locale)}</span>
             </button>
             {expanded && (

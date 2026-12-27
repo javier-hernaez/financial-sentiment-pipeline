@@ -11,7 +11,9 @@ from typing import Any, ClassVar, cast
 import duckdb
 import polars as pl
 
+from ..analytics.lead_lag import lead_lag
 from ..configs.settings import settings
+from .checks import run_checks
 from .schema import DDL
 
 
@@ -55,6 +57,7 @@ RUN_COLUMNS = (
     "gold_seconds",
     "elapsed_seconds",
     "error",
+    "failed_checks",
 )
 
 # Event-time column used to report how fresh each table is
@@ -255,6 +258,10 @@ class MarketWarehouse:
             [*params, limit],
         )
 
+    def lead_lag(self, asset: str, days: int, max_lag: int) -> dict[str, Any]:
+        """Correlation between the sentiment of each hour and the returns around it."""
+        return lead_lag(self.conn, asset.upper(), days, max_lag)
+
     def distinct_assets(self) -> list[str]:
         """Assets with candles, which are the assets Gold has rows for."""
         rows = self.conn.execute("SELECT DISTINCT asset_ticker FROM silver_market_prices ORDER BY 1").fetchall()
@@ -298,6 +305,12 @@ class MarketWarehouse:
             """
         ).fetchall()
         return len(rows)
+
+    # ── Data checks ─────────────────────────────────────────────────────
+
+    def run_checks(self, sources: list[str], now: datetime | None = None) -> list[dict[str, Any]]:
+        """Evaluates the data checks. `sources` are the news sources expected to deliver."""
+        return run_checks(self.conn, sources, now)
 
     # ── Catalog ─────────────────────────────────────────────────────────
 

@@ -11,7 +11,7 @@ app_port: 7860
 
 [![CI](https://github.com/javier-hernaez/financial-sentiment-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/javier-hernaez/financial-sentiment-pipeline/actions/workflows/ci.yml)
 
-Proyecto personal de ingeniería de datos. Un pipeline ELT descarga velas horarias de Binance y titulares de Google News, RSS y Reddit, puntúa cada titular con FinBERT y deja en DuckDB una tabla por hora con el precio y el sentimiento de las noticias de esa hora.
+Proyecto personal de ingeniería de datos. Un pipeline ELT descarga velas horarias de Binance y titulares de Google News y RSS, puntúa cada titular con FinBERT y deja en DuckDB una tabla por hora con el precio y el sentimiento de las noticias de esa hora.
 
 Incluye una web desde la que cualquiera puede lanzar el pipeline, ver cómo avanza etapa por etapa y explorar las tablas que genera.
 
@@ -20,7 +20,7 @@ Incluye una web desde la que cualquiera puede lanzar el pipeline, ver cómo avan
 ```mermaid
 flowchart LR
     B[Binance] --> E
-    N[Google News, RSS, Reddit] --> E
+    N[Google News, RSS] --> E
     E[Extract<br/>asyncio + httpx] --> BZ[(Bronze<br/>Parquet)]
     BZ --> T[Transform<br/>Polars + FinBERT]
     T --> S[(Silver<br/>DuckDB)]
@@ -36,6 +36,23 @@ Los datos pasan por tres capas:
 - Gold es una vista que agrega los titulares por hora, los une con las velas y calcula un índice de miedo y codicia a partir del sentimiento.
 
 La extracción lanza todas las peticiones en paralelo y reintenta con *backoff* exponencial solo los errores transitorios (red, 429, 5xx). Si una fuente falla, las demás siguen.
+
+## Comprobaciones de los datos
+
+Al terminar cada ejecución se evalúan diez reglas en SQL sobre el almacén (`src/storage/checks.py`), y se pueden consultar en cualquier momento en `/api/data-checks` o en la página de calidad:
+
+- Son errores los que solo puede provocar una carga defectuosa: velas imposibles, puntuaciones fuera de rango, horas que no están en UTC, titulares con fecha futura o una vista Gold con más o menos filas que velas.
+- Son avisos los que señalan a una fuente o al programador: horas sin vela, velas atrasadas, titulares repetidos, puntuaciones del motor heurístico mezcladas con las de FinBERT o una fuente que lleva una semana sin traer nada.
+
+No detienen la ejecución: describen los datos, y las reglas que no se cumplen quedan apuntadas en `pipeline_runs`. La de las fuentes calladas existe porque Reddit cerró sus RSS públicos en noviembre de 2026 y el extractor siguió registrando un 404 cada hora durante semanas sin que se notara. Ya no se consulta; sus titulares anteriores se conservan.
+
+## ¿Los titulares van antes que el precio?
+
+`/api/lead-lag` calcula la correlación entre el sentimiento de cada hora y el retorno de las horas de alrededor, desfase a desfase, junto a la banda en la que caería el 95 % de las veces si no hubiera relación. Une las series por la hora y no por el número de fila, para que una vela perdida no desplace el resto, y no da resultado con menos de 30 pares.
+
+Con los datos de la demo a finales de diciembre de 2026, solo BTC se sale de esa banda, por muy poco (0,07) y hacia atrás: los titulares se parecen al precio de las horas anteriores y no dicen nada de las siguientes. En ETH y SOL no hay relación apreciable.
+
+La tabla Gold completa se puede descargar en CSV o en Parquet (`/api/export-csv` y `/api/export-parquet`).
 
 ## Decisiones que condicionan el diseño
 
@@ -63,7 +80,7 @@ Si Next.js se expone sin un proxy inverso delante, un cliente puede falsear `X-F
 
 ## Limitaciones
 
-- Solo se puntúa el titular, no el cuerpo de la noticia.
+- Se puntúa el titular y, si el feed lo trae, el resumen; no el artículo completo.
 - El índice de miedo y codicia es un cálculo propio sobre el sentimiento de los titulares, no el índice que publican otros sitios.
 - No predice precios ni pretende hacerlo. El objetivo es el pipeline, no la señal.
 
@@ -121,18 +138,18 @@ npm audit --omit=dev
 `requirements.lock` fija las versiones con las que pasan los tests. Tras cambiar `pyproject.toml` hay que regenerarlo:
 
 ```bash
-uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 -o requirements.lock
+uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
 ```
 
 ## Estructura
 
 ```
 src/
-  extractors/   Binance, Google News, RSS y Reddit
-  storage/      Lago Bronze, esquema y almacén DuckDB
+  extractors/   Binance, Google News y RSS
+  storage/      Lago Bronze, esquema, almacén DuckDB y comprobaciones
   nlp/          Limpieza de texto, FinBERT y motor heurístico
   pipeline/     Orquestador
-  analytics/    Retornos, volatilidad y momento del sentimiento
+  analytics/    Retornos, volatilidad, momento del sentimiento y desfases
   dashboard/    API: rutas, seguridad y ejecuciones en segundo plano
   main.py       CLI
 frontend/       Web en Next.js

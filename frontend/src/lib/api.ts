@@ -1,7 +1,9 @@
 import {
   BronzeFile,
+  DataCheck,
   Diagnostics,
   GoldRecord,
+  LeadLag,
   Lineage,
   NlpPrediction,
   PipelineRun,
@@ -62,6 +64,10 @@ export const fetchDiagnostics = (signal?: AbortSignal) => get<Diagnostics>('/adm
 export const fetchLineage = (signal?: AbortSignal) => get<Lineage>('/admin/lineage', signal);
 export const fetchQuality = (signal?: AbortSignal) => get<ProjectQuality>('/project/quality', signal);
 
+export const fetchDataChecks = (signal?: AbortSignal) => get<{ checks: DataCheck[] }>('/data-checks', signal).then((r) => r.checks);
+
+export const fetchLeadLag = (symbol: string, signal?: AbortSignal) => get<LeadLag>(`/lead-lag?symbol=${encodeURIComponent(symbol)}`, signal);
+
 export const fetchRuns = (limit = 20, signal?: AbortSignal) =>
   get<{ runs: PipelineRun[] }>(`/admin/runs?limit=${limit}`, signal).then((r) => r.runs);
 
@@ -111,4 +117,4 @@ export async function analyzeText(text: string): Promise<NlpPrediction> {
   return data;
 }
 
-export const csvExportUrl = (symbol: string) => `${API_BASE}/export-csv?symbol=${encodeURIComponent(symbol)}`;
+export const exportUrl = (format: 'csv' | 'parquet', symbol: string) => `${API_BASE}/export-${format}?symbol=${encodeURIComponent(symbol)}`;

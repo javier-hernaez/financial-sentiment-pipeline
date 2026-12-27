@@ -10,7 +10,7 @@ from src.analytics.quant_signals import QuantSignalsEngine
 from src.configs.settings import PROJECT_ROOT, Settings
 from src.extractors.base import BaseAsyncExtractor
 from src.extractors.binance import BinanceKlinesExtractor
-from src.extractors.social_reddit import SocialRedditExtractor
+from src.extractors.news import NewsExtractor
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 
 
@@ -139,7 +139,7 @@ async def test_run_fails_when_every_stream_fails(monkeypatch):
         raise httpx.ConnectError("down")
 
     monkeypatch.setattr(BinanceKlinesExtractor, "extract", down)
-    monkeypatch.setattr(SocialRedditExtractor, "extract", down)
+    monkeypatch.setattr(NewsExtractor, "extract", down)
     pipeline = MarketIntelligencePipeline(symbol="BTCUSDT", hours=1, force_mock_nlp=True)
     with pytest.raises(RuntimeError, match="Every extraction stream failed"):
         await pipeline.run()
@@ -153,7 +153,7 @@ async def test_run_survives_one_failing_stream(monkeypatch):
         return [KLINE]
 
     monkeypatch.setattr(BinanceKlinesExtractor, "fetch_json", candles)
-    monkeypatch.setattr(SocialRedditExtractor, "extract", down)
+    monkeypatch.setattr(NewsExtractor, "extract", down)
     pipeline = MarketIntelligencePipeline(symbol="BTCUSDT", hours=1, force_mock_nlp=True)
     result = await pipeline.run()
     assert result["candles_processed"] == 1

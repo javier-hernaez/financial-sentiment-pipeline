@@ -174,7 +174,7 @@ function Layers() {
   const rows = (name: string) => d?.tables.find((x) => x.name === name)?.rows;
   const show = (v: number | undefined) => (v === undefined ? '—' : num(v, locale));
   const bronze = d?.bronze.filter((b) => b.active) ?? [];
-  const feeds = d ? d.sources.social.news_searches.length + d.sources.social.rss_feeds.length + d.sources.social.subreddits.length : undefined;
+  const feeds = d ? d.sources.social.news_searches.length + d.sources.social.rss_feeds.length : undefined;
 
   const layers = [
     { name: t('Fuentes', 'Sources'), swatch: 'var(--ink-3)', value: show(feeds), unit: t('feeds de noticias', 'news feeds'), sub: t('más las velas de Binance', 'plus Binance candles') },
@@ -273,8 +273,8 @@ export function Overview() {
       <PageHeader
         title={t('Precio de Bitcoin y sentimiento de las noticias', 'Bitcoin price and news sentiment')}
         lead={t(
-          'Un pipeline ELT descarga velas de Binance y titulares de Google News, RSS y Reddit, puntúa cada titular con FinBERT y guarda el resultado por horas en DuckDB. Puedes lanzarlo desde aquí y ver qué hace en cada etapa.',
-          'An ELT pipeline fetches candles from Binance and headlines from Google News, RSS and Reddit, scores each headline with FinBERT and stores the result per hour in DuckDB. You can run it from here and watch what each stage does.'
+          'Un pipeline ELT descarga velas de Binance y titulares de Google News y de una veintena de medios, puntúa cada titular con FinBERT y guarda el resultado por horas en DuckDB. Puedes lanzarlo desde aquí y ver qué hace en cada etapa.',
+          'An ELT pipeline fetches candles from Binance and headlines from Google News and some twenty publishers, scores each headline with FinBERT and stores the result per hour in DuckDB. You can run it from here and watch what each stage does.'
         )}
       />
 

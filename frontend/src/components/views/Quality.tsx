@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useApp } from '../AppContext';
 import { IconRefresh } from '../Icons';
+import { DataChecks } from '../pipeline/DataChecks';
 import { QualityList } from '../pipeline/QualityList';
 import { Button, ErrorNote, PageHeader, Section, Skeleton, StatusDot, cx } from '../ui';
-import { runWarehouseOp } from '@/lib/api';
+import { fetchDataChecks, runWarehouseOp } from '@/lib/api';
+import { useApi } from '@/lib/useApi';
 import { useLocale } from '@/lib/i18n';
 import { dateTime, num, relative, size } from '@/lib/format';
 
@@ -152,25 +154,30 @@ function Maintenance() {
 }
 
 export function Quality() {
-  const { quality, diagnostics, lineage } = useApp();
+  const { quality, diagnostics, lineage, dataVersion } = useApp();
   const { t } = useLocale();
+  const checks = useApi(fetchDataChecks, [dataVersion]);
   return (
     <>
       <PageHeader
         title={t('Calidad y estado', 'Quality & health')}
         lead={t(
-          'Estado de los servicios, frescura de cada tabla y las garantías de calidad del proyecto.',
-          'Service status, freshness of every table and the quality checks behind the project.'
+          'Estado de los servicios, comprobaciones sobre los datos, frescura de cada tabla y las garantías de calidad del proyecto.',
+          'Service status, checks on the data, freshness of every table and the quality guarantees behind the project.'
         )}
       >
-        <Button size="sm" onClick={() => { diagnostics.reload(); lineage.reload(); quality.reload(); }}>
-          <IconRefresh className={cx('h-3.5 w-3.5', (diagnostics.loading || lineage.loading) && 'animate-spin')} />
+        <Button size="sm" onClick={() => { diagnostics.reload(); lineage.reload(); quality.reload(); checks.reload(); }}>
+          <IconRefresh className={cx('h-3.5 w-3.5', (diagnostics.loading || lineage.loading || checks.loading) && 'animate-spin')} />
           {t('Volver a comprobar', 'Check again')}
         </Button>
       </PageHeader>
 
       <Section id="services" title={t('Servicios', 'Services')}>
         <Services />
+      </Section>
+
+      <Section id="data-checks" title={t('Comprobaciones de los datos', 'Data checks')} aside={t('también al final de cada ejecución', 'also at the end of every run')}>
+        <DataChecks checks={checks} />
       </Section>
 
       <Section id="freshness" title={t('Frescura de los datos', 'Data freshness')} aside={t('catálogo de DuckDB', 'DuckDB catalog')}>

@@ -5,6 +5,7 @@
   --font-mono: var(--font-geist-mono), ui-monospace, Consolas, monospace;
 
   --color-bg: var(--bg);
+  --color-surface: var(--surface);
   --color-sunken: var(--sunken);
   --color-raised: var(--raised);
 
