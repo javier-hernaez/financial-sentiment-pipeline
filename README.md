@@ -81,6 +81,8 @@ La web es pública y permite lanzar ejecuciones, así que hay que acotar lo que 
 
 Si Next.js se expone sin un proxy inverso delante, un cliente puede falsear `X-Forwarded-For` y saltarse el límite de peticiones. Detrás de uno, como en Hugging Face Spaces, no ocurre.
 
+Con `docker-compose.yml`, además, la aplicación no tiene salida a Internet. Lo que descarga pasa por el contenedor `egress` (`src/egress.py`), un proxy que solo abre conexiones con las fuentes del pipeline, así que quien consiguiera ejecutar algo dentro no tendría a dónde mandarlo ni podría entrar en la red local. Los dos contenedores corren sin privilegios, con el disco en solo lectura salvo `data`, el código en manos de root y topes de memoria, CPU y procesos.
+
 ## Limitaciones
 
 - Se puntúa el titular y, si el feed lo trae, el resumen; no el artículo completo.
@@ -138,10 +140,13 @@ npm run build
 npm audit --omit=dev
 ```
 
-`requirements.lock` fija las versiones con las que pasan los tests. Tras cambiar `pyproject.toml` hay que regenerarlo:
+La imagen se publica con cada etiqueta `v*`, y los lunes se reconstruye la última para recoger los parches de seguridad del sistema. Antes de publicarla, la CI la revisa con Trivy y la arranca con el `docker-compose.yml` para comprobar que FinBERT carga y que solo se llega a las fuentes.
+
+`requirements.lock` fija las versiones con las que pasan los tests, herramientas incluidas, y `requirements.docker.lock` las que instala la imagen, con la huella de cada fichero. Tras cambiar `pyproject.toml` o `requirements.txt` hay que regenerar los dos:
 
 ```bash
-uv pip compile pyproject.toml --extra ml --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
+uv pip compile pyproject.toml --extra ml --extra dev --universal --python-version 3.12 --no-annotate --no-header -o requirements.lock
+uv pip compile requirements.txt -c requirements.lock --python-version 3.12 --python-platform x86_64-manylinux_2_28 --torch-backend cpu --generate-hashes --no-annotate --no-header -o requirements.docker.lock
 ```
 
 ## Estructura
@@ -154,6 +159,7 @@ src/
   pipeline/     Orquestador
   analytics/    Retornos, volatilidad, momento del sentimiento y desfases
   dashboard/    API: rutas, seguridad y ejecuciones en segundo plano
+  egress.py     Salida a Internet del contenedor
   main.py       CLI
 frontend/       Web en Next.js
 tests/
