@@ -17,12 +17,13 @@ from . import project_facts
 from .jobs import PipelineBusyError, pipeline_jobs
 from .nlp_service import nlp_status
 from .schemas import SYMBOL_PATTERN, RunStageRequest, StageAccepted, WarehouseOpsRequest
-from .security import limit_operations, limit_reads, verify_admin_token
+from .security import limit_operations, limit_reads, verify_admin_token, web_runs_limiter
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(verify_admin_token)])
 
 BRONZE_TREE_LIMIT = 100
 BUSY_MESSAGE = "A pipeline run is in progress. Please wait for it to finish."
+TOO_MANY_RUNS_MESSAGE = "Many runs have been started in the last hour. Data still refreshes on schedule."
 
 
 def _size_kb(path: FilePath) -> float:
@@ -113,7 +114,7 @@ def get_lineage() -> dict[str, Any]:
 def get_table_data(
     table: str = "gold_hourly_market_sentiment",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=100_000_000)] = 0,
     search: Annotated[str, Query(max_length=200)] = "",
     symbol: Annotated[str, Query(pattern=f"{SYMBOL_PATTERN}|^$")] = "",
 ) -> dict[str, Any]:
@@ -158,6 +159,9 @@ def get_pipeline_run(run_id: Annotated[str, Path(pattern=r"^[0-9a-f]{6,32}$")]) 
 )
 async def trigger_stage(request: RunStageRequest) -> StageAccepted:
     """Starts one stage or the full pipeline in the background. Follow it with GET /api/admin/runs/{run_id}."""
+    # Counted only when the run can start, so repeating a rejected request does not use up everybody's runs
+    if not pipeline_jobs.busy and web_runs_limiter.is_exceeded("everyone"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=TOO_MANY_RUNS_MESSAGE)
     try:
         run = await pipeline_jobs.start(request.stage, request.symbol, request.hours, request.include_social)
     except PipelineBusyError:

@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from ..configs.settings import settings
+from ..configs.settings import GITHUB_API_URL, settings
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +101,7 @@ def read_ci_config(workflow: Path) -> dict[str, Any] | None:
 @ttl_cached(CI_CACHE_SECONDS)
 async def latest_ci_run() -> dict[str, Any] | None:
     """Latest GitHub Actions run on the configured branch. None when unreachable."""
-    url = f"https://api.github.com/repos/{settings.github_repo}/actions/runs"
+    url = f"{GITHUB_API_URL}/repos/{settings.github_repo}/actions/runs"
     try:
         async with httpx.AsyncClient(timeout=4.0) as client:
             res = await client.get(

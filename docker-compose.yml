@@ -1,8 +1,26 @@
+# Both containers only write to ./data and /tmp: no root filesystem writes, no capabilities, and a ceiling on
+# what they can take from the machine
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: ["/tmp:size=256m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+  labels:
+    # Picked up by the host's Watchtower (started with --label-enable), which runs on its own
+    - "com.centurylinklabs.watchtower.enable=true"
+
 services:
   app:
+    <<: *hardening
     image: ghcr.io/javier-hernaez/financial-sentiment-pipeline:latest
     container_name: market_sentiment_app
-    restart: unless-stopped
+    depends_on: [egress]
+    networks: [web, pipeline]
     ports:
       # Loopback only: the public address goes through a Cloudflare tunnel to this port
       - "127.0.0.1:3000:7860"
@@ -14,11 +32,34 @@ services:
       - APP_ENV=production
       # Full pipeline for every asset once an hour
       - PIPELINE_SCHEDULE_MINUTES=60
-    # The container only writes to ./data and /tmp: no root filesystem writes, no capabilities
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    labels:
-      # Picked up by the host's Watchtower (started with --label-enable), which runs on its own
-      - "com.centurylinklabs.watchtower.enable=true"
+      # Neither of its networks leads to the Internet. This is the way to the sources
+      - HTTPS_PROXY=http://egress:3128
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+
+  # Takes the pipeline to its sources and nowhere else (src/egress.py)
+  egress:
+    <<: *hardening
+    image: ghcr.io/javier-hernaez/financial-sentiment-pipeline:latest
+    command: ["python", "-m", "src.egress"]
+    networks: [pipeline, internet]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:3128/health"]
+      interval: 60s
+      start_period: 10s
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+
+networks:
+  # Publishes the web. Without address translation, nothing that starts here gets an answer from the Internet
+  web:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  # Only these two containers: not even the machine they run on is in it. Needs Docker 28 or later
+  pipeline:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  internet:

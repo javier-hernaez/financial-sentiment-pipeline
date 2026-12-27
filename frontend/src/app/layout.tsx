@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import { PROJECT } from '@/lib/project';
@@ -33,11 +34,14 @@ export const viewport: Viewport = {
 // Applies the theme before first paint so there is no flash
 const themeScript = `try{var t=localStorage.getItem('theme');document.documentElement.dataset.theme=t==='light'?'light':'dark';var l=localStorage.getItem('locale');if(l==='en'||l==='es')document.documentElement.lang=l}catch(e){}`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // From src/proxy.ts. Reading it has the page rendered for each request, which is how Next's own scripts carry it too
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="es" data-theme="dark" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Browsers hide the nonce from the page, so React never finds the one it wrote */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>{children}</body>
     </html>

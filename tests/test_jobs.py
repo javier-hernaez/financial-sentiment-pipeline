@@ -5,6 +5,7 @@ import asyncio
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from src.dashboard import security
 from src.dashboard.jobs import pipeline_jobs
 from src.dashboard.server import app
 from src.extractors.binance import BinanceKlinesExtractor
@@ -75,6 +76,34 @@ async def test_second_run_is_refused_while_one_is_in_progress(client, admin_head
     await pipeline_jobs.wait()
     assert (await client.post("/api/admin/run-stage", json={"stage": "gold"}, headers=admin_headers)).status_code == 202
     await pipeline_jobs.wait()
+
+
+async def test_runs_from_the_web_are_limited_for_everyone_together(client, admin_headers, social_calls, monkeypatch):
+    monkeypatch.setattr(security.web_runs_limiter, "max_requests", 1)
+    release = asyncio.Event()
+
+    async def slow_social(self, limit_per_feed=None):
+        await release.wait()
+        return []
+
+    monkeypatch.setattr(NewsExtractor, "extract", slow_social)
+
+    async def start():
+        return await client.post("/api/admin/run-stage", json={"stage": "extract"}, headers=admin_headers)
+
+    assert (await start()).status_code == 202
+    # Asking again while it runs is a conflict, and does not count
+    assert (await start()).status_code == 409
+    release.set()
+    await pipeline_jobs.wait()
+
+    res = await start()
+    assert res.status_code == 429
+    assert "on schedule" in res.json()["detail"]
+    # Which is true: the schedule does not go through this limit
+    run = await pipeline_jobs.start("extract", "BTCUSDT", 1, triggered_by="schedule")
+    await pipeline_jobs.wait()
+    assert (await client.get(f"/api/admin/runs/{run['run_id']}", headers=admin_headers)).json()["status"] == "success"
 
 
 async def test_failed_run_is_visible_in_its_row(client, admin_headers, monkeypatch):

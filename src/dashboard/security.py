@@ -1,14 +1,17 @@
-"""Request authentication and per-client rate limiting."""
+"""Request authentication, per-client rate limiting and response headers."""
 
 import hmac
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ..configs.settings import settings
 
@@ -66,8 +69,14 @@ def client_id(request: Request) -> str:
     """
     The caller's address. Uvicorn has already resolved it from X-Forwarded-For when the request comes from
     the local Next.js proxy, taking the last entry, the only one a client cannot forge behind a reverse proxy.
+    In IPv6 it is the caller's network: every home gets a whole /64, so each request could use a new address.
     """
-    return request.client.host if request.client else "unknown"
+    host = request.client.host if request.client else "unknown"
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return host
+    return str(ip_network((address, 64), strict=False)) if isinstance(address, IPv6Address) else host
 
 
 def rate_limited(limiter: RateLimiter) -> Callable[[Request], None]:
@@ -90,7 +99,34 @@ read_limiter = RateLimiter(max_requests=240)
 inference_limiter = RateLimiter(max_requests=30)
 # Starting work: a run calls every external source, and maintenance rewrites the database
 operations_limiter = RateLimiter(max_requests=12)
+# Runs started from the web in an hour, all visitors together. Each one asks Google News and two dozen publishers
+# for their headlines, and enough of them in a row would get this server blocked. Scheduled runs do not count.
+web_runs_limiter = RateLimiter(max_requests=30, window_seconds=3600)
 
 limit_reads = Depends(rate_limited(read_limiter))
 limit_inference = Depends(rate_limited(inference_limiter))
 limit_operations = Depends(rate_limited(operations_limiter))
+
+# What the API answers is data, and never something to show as a page, run or put in a frame
+RESPONSE_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+class SecurityHeaders:
+    """Adds RESPONSE_HEADERS to every response, except the ones it already brings."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in RESPONSE_HEADERS.items():
+                    headers.setdefault(name, value)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

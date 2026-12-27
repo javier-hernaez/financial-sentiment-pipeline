@@ -22,6 +22,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_ROOT_USER_ACTION=ignore \
+    HF_HOME=/opt/huggingface \
     NEXT_TELEMETRY_DISABLED=1 \
     APP_ENV=production \
     PORT=7860 \
@@ -38,34 +40,42 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Node.js runtime only (same Debian release as the builder stage, so glibc matches)
 COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 
-# Set up non-root user for Hugging Face Spaces (UID 1000)
+# Everything the app runs is installed by root and belongs to root. The user it runs as, with the ID that Hugging Face
+# Spaces expects, can only write to /app/data, so whoever broke into it could not leave anything behind in the code.
 RUN useradd -m -u 1000 user
-USER user
-ENV HOME=/home/user \
-    PATH=/home/user/.local/bin:$PATH
 
 WORKDIR /app
 
-# Runtime dependencies at the exact versions the test suite ran on. The extra index offers PyTorch's CPU build,
-# whose "+cpu" version sorts above the same PyPI release, keeping the image lean without any GPU libraries.
-COPY --chown=user:user requirements.txt requirements.lock ./
-RUN pip install --user --constraint requirements.lock --requirement requirements.txt \
-    --extra-index-url https://download.pytorch.org/whl/cpu
+# Runtime dependencies at the versions the test suite ran on, each file checked against its hash. The second index
+# is where PyTorch publishes its CPU build, which keeps the image free of GPU libraries. pip is not needed any more.
+COPY requirements.docker.lock ./
+# nosemgrep: dockerfile-pip-extra-index-url - only files with these hashes get in, whichever index they come from
+RUN pip install --no-deps --require-hashes --requirement requirements.docker.lock \
+    --extra-index-url https://download.pytorch.org/whl/cpu \
+    && python -m pip uninstall -y -q pip
 
-# Pre-cache FinBERT weights into image layer so space boots instantly
-RUN python -c "from transformers import AutoTokenizer, AutoModelForSequenceClassification; AutoTokenizer.from_pretrained('ProsusAI/finbert'); AutoModelForSequenceClassification.from_pretrained('ProsusAI/finbert')"
+# FinBERT comes in the image, at the revision that src/nlp/finbert_engine.py loads, and nothing is downloaded later
+ARG FINBERT_REVISION=0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031
+RUN python -c "import sys; from transformers import AutoTokenizer, AutoModelForSequenceClassification; AutoTokenizer.from_pretrained('ProsusAI/finbert', revision=sys.argv[1]); AutoModelForSequenceClassification.from_pretrained('ProsusAI/finbert', revision=sys.argv[1], use_safetensors=True)" "$FINBERT_REVISION"
+ENV HF_HUB_OFFLINE=1
+
+# System security updates. The CI passes the date, or its cache would keep serving the updates of an old build
+ARG PACKAGES_DATE
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Standalone frontend server + static assets
-COPY --from=frontend-builder --chown=user:user /build/.next/standalone ./frontend/
-COPY --from=frontend-builder --chown=user:user /build/.next/static ./frontend/.next/static
+COPY --from=frontend-builder /build/.next/standalone ./frontend/
+COPY --from=frontend-builder /build/.next/static ./frontend/.next/static
 
-# Copy project source and setup data directory
-COPY --chown=user:user src/ ./src/
+COPY src/ ./src/
 # Tests and CI workflow are read (not run) by /api/project/quality to report test and CI facts
-COPY --chown=user:user tests/ ./tests/
-COPY --chown=user:user .github/workflows/ci.yml ./.github/workflows/ci.yml
-COPY --chown=user:user start.sh ./
-RUN chmod +x start.sh && mkdir -p /app/data/bronze
+COPY tests/ ./tests/
+COPY .github/workflows/ci.yml ./.github/workflows/ci.yml
+COPY start.sh ./
+RUN chmod +x start.sh && install -d -o user -g user data data/bronze
+
+USER user
+ENV HOME=/home/user
 
 EXPOSE 7860
 
