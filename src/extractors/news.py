@@ -193,20 +193,21 @@ class NewsExtractor(BaseAsyncExtractor):
     def _parse_feed_datetime(el: Element) -> datetime:
         """
         Reads the real publication time of a feed item, in RFC 2822 or ISO 8601 form.
-        An item without a readable date counts as published now.
+        An item without a readable date counts as published now, and so does one dated in the future.
         """
+        now = datetime.now(UTC)
         candidates = ((el.findtext(tag) or "").strip() for tag in DATE_TAGS)
         raw_val = next((value for value in candidates if value), None)
         if not raw_val:
-            return datetime.now(UTC)
+            return now
 
         for parse in (email.utils.parsedate_to_datetime, _parse_iso_datetime):
             try:
                 parsed = parse(raw_val)
-            except (TypeError, ValueError):
+                return min(now, (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).astimezone(UTC))
+            except (TypeError, ValueError, OverflowError):
                 continue
-            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).astimezone(UTC)
-        return datetime.now(UTC)
+        return now
 
     @classmethod
     def parse_rss(cls, xml_text: str, source_name: str, limit: int | None = None) -> list[Post]:
