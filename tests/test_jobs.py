@@ -8,29 +8,9 @@ from httpx import ASGITransport, AsyncClient
 from src.dashboard import security
 from src.dashboard.jobs import pipeline_jobs
 from src.dashboard.server import app
-from src.extractors.binance import BinanceKlinesExtractor
 from src.extractors.news import NewsExtractor
 from src.pipeline.orchestrator import MarketIntelligencePipeline
 from src.storage import MarketWarehouse
-
-KLINE = [1710000000000, "1", "2", "0.5", "1.5", "10", 1710003599999, "15", 5, "0", "0", "0"]
-
-
-@pytest.fixture
-def social_calls(monkeypatch):
-    """Stubs the external sources and returns how often the news feeds were downloaded."""
-    calls = []
-
-    async def fake_klines(self, endpoint, params=None, headers=None):
-        return [KLINE]
-
-    async def fake_social(self, limit_per_feed=None):
-        calls.append(1)
-        return []
-
-    monkeypatch.setattr(BinanceKlinesExtractor, "fetch_json", fake_klines)
-    monkeypatch.setattr(NewsExtractor, "extract", fake_social)
-    return calls
 
 
 async def test_run_stage_answers_at_once_and_is_followed_through_its_row(client, admin_headers, social_calls):
