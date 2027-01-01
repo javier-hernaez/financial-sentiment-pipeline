@@ -232,6 +232,28 @@ class MarketWarehouse:
         """Id and title of every post in Silver, used to score only the new ones."""
         return self.conn.execute("SELECT post_id, title FROM silver_social_sentiment").fetchall()
 
+    def last_candle_before_gap(self, symbol: str, since: datetime) -> datetime | None:
+        """When the candle before the first missing hour opened: the newest one, unless `since` there is a gap."""
+        return self._latest(
+            """
+            WITH candles AS (
+                SELECT datetime_open_utc AS opened, LEAD(datetime_open_utc) OVER (ORDER BY datetime_open_utc) AS next
+                FROM silver_market_prices WHERE asset_ticker = ?
+            )
+            SELECT COALESCE(MIN(opened) FILTER (WHERE opened > ? AND next > opened + INTERVAL 1 HOUR), MAX(opened))
+            FROM candles
+            """,
+            [symbol.upper(), since.replace(tzinfo=None)],
+        )
+
+    def last_news_load(self) -> datetime | None:
+        """When news last reached Silver."""
+        return self._latest("SELECT MAX(ingested_at) FROM silver_social_sentiment", [])
+
+    def _latest(self, query: str, params: list[Any]) -> datetime | None:
+        rows = self.conn.execute(query, params).fetchall()
+        return rows[0][0].replace(tzinfo=UTC) if rows[0][0] else None
+
     def nlp_engine_counts(self) -> dict[str, int]:
         """How many Silver rows each NLP engine scored. 'unknown' covers rows written before this was recorded."""
         rows = self.conn.execute(

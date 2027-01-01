@@ -2,11 +2,12 @@
 
 import asyncio
 import logging
+import math
 import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import polars as pl
@@ -23,6 +24,11 @@ logger = logging.getLogger(__name__)
 STAGES = ("full", "extract", "transform", "gold")
 
 Run = dict[str, Any]
+
+# After an outage, how far back a run goes on its own: what Binance returns in one call, and a week of news,
+# since every extra day is one more search per term
+MAX_CATCH_UP_CANDLES = 1000
+MAX_CATCH_UP_NEWS_HOURS = 7 * 24
 
 
 @contextmanager
@@ -83,6 +89,21 @@ class MarketIntelligencePipeline:
         """Releases this pipeline's warehouse cursor."""
         self.warehouse.close()
 
+    def _hours_to_cover(self) -> tuple[int, int]:
+        """Hours of candles and of news to ask for: the configured ones, or more if an outage left a longer gap."""
+        now = datetime.now(UTC)
+        reach = now - timedelta(hours=MAX_CATCH_UP_CANDLES)
+        hours = []
+        for last, most in (
+            (self.warehouse.last_candle_before_gap(self.symbol, reach), MAX_CATCH_UP_CANDLES),
+            (self.warehouse.last_news_load(), MAX_CATCH_UP_NEWS_HOURS),
+        ):
+            missing = math.ceil((now - last).total_seconds() / 3600) + 1 if last else 0
+            hours.append(max(self.hours, min(missing, most)))
+        if max(hours) > self.hours:
+            logger.info("Catching up: %d h of candles and %d h of news", *hours)
+        return hours[0], hours[1]
+
     # ── Stages ──────────────────────────────────────────────────────────
 
     async def extract(self) -> dict[str, list[dict[str, Any]]]:
@@ -91,7 +112,8 @@ class MarketIntelligencePipeline:
         but with nothing extracted at all there is nothing to report as a success.
         """
         logger.info("Extracting data streams for %s", self.symbol)
-        calls = {"market": self.binance_ext.extract(symbol=self.symbol, limit=self.hours)}
+        candles, self.social_ext.lookback_hours = await asyncio.to_thread(self._hours_to_cover)
+        calls = {"market": self.binance_ext.extract(symbol=self.symbol, limit=candles)}
         if self.include_social:
             calls["social"] = self.social_ext.extract()
 
