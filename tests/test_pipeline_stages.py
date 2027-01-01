@@ -1,6 +1,7 @@
 """Unit and integration tests for modular pipeline stages."""
 
 import tempfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -237,6 +238,36 @@ def test_only_new_posts_skips_known_ids_known_stories_and_batch_repeats():
     new = MarketIntelligencePipeline._only_new_posts(df, known)
 
     assert new["post_id"].to_list() == ["new_1", "new_2"]
+
+
+@pytest.mark.parametrize(
+    "hours_down, candles, news",
+    [(0, 24, 24), (100, 101, 101), (24 * 30, 721, 168), (24 * 365, 1000, 168)],
+)
+def test_a_run_after_an_outage_covers_what_was_missed(monkeypatch, tmp_path, hours_down, candles, news):
+    monkeypatch.setattr(settings, "duckdb_path", tmp_path / "outage.duckdb")
+    monkeypatch.setattr(settings, "bronze_dir", tmp_path / "bronze")
+    last = datetime.now(UTC) - timedelta(hours=hours_down, minutes=-1)
+    try:
+        with MarketIntelligencePipeline(symbol="BTCUSDT", hours=24, force_mock_nlp=True) as pipeline:
+            assert pipeline._hours_to_cover() == (24, 24), "an empty warehouse is not an outage"
+            pipeline.warehouse.conn.execute(
+                "INSERT INTO silver_market_prices (asset_ticker, timestamp_open_ms, datetime_open_utc) VALUES (?, ?, ?)",
+                ["BTCUSDT", int(last.timestamp() * 1000), last.replace(tzinfo=None)],
+            )
+            pipeline.warehouse.conn.execute(
+                "INSERT INTO silver_social_sentiment (source, post_id, ingested_at) VALUES ('x', '1', ?)",
+                [last.replace(tzinfo=None)],
+            )
+            assert pipeline._hours_to_cover() == (candles, news)
+            # A hole further back is filled too, as long as Binance returns it in the same call
+            pipeline.warehouse.conn.execute(
+                "INSERT INTO silver_market_prices (asset_ticker, timestamp_open_ms, datetime_open_utc) VALUES (?, ?, ?)",
+                ["BTCUSDT", 1, last.replace(tzinfo=None) - timedelta(hours=200)],
+            )
+            assert pipeline._hours_to_cover()[0] == (hours_down + 201 if hours_down + 200 < 1000 else 1000)
+    finally:
+        MarketWarehouse.close_all_shared()
 
 
 def test_only_new_posts_drops_pages_that_are_not_news():

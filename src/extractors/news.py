@@ -55,11 +55,15 @@ DATE_TAGS = (
 
 
 def detect_asset_ticker(title: str, text: str = "") -> str:
-    """Classifies which crypto asset the post/headline pertains to, or 'ALL' for macro/general market news."""
-    combined = f"{title} {text}".lower()
-    for ticker, pattern in ASSET_PATTERNS:
-        if pattern.search(combined):
-            return ticker
+    """
+    Classifies which crypto asset the post/headline pertains to, or 'ALL' for macro/general market news.
+    The headline decides, and the article only when the headline names no asset: nearly every article about
+    another asset mentions Bitcoin somewhere. With several in the same text, the first one named wins.
+    """
+    for part in (title, text):
+        mentions = [(m.start(), ticker) for ticker, pattern in ASSET_PATTERNS if (m := pattern.search(part.lower()))]
+        if mentions:
+            return min(mentions)[1]
     return "ALL"
 
 
@@ -189,20 +193,21 @@ class NewsExtractor(BaseAsyncExtractor):
     def _parse_feed_datetime(el: Element) -> datetime:
         """
         Reads the real publication time of a feed item, in RFC 2822 or ISO 8601 form.
-        An item without a readable date counts as published now.
+        An item without a readable date counts as published now, and so does one dated in the future.
         """
+        now = datetime.now(UTC)
         candidates = ((el.findtext(tag) or "").strip() for tag in DATE_TAGS)
         raw_val = next((value for value in candidates if value), None)
         if not raw_val:
-            return datetime.now(UTC)
+            return now
 
         for parse in (email.utils.parsedate_to_datetime, _parse_iso_datetime):
             try:
                 parsed = parse(raw_val)
-            except (TypeError, ValueError):
+                return min(now, (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).astimezone(UTC))
+            except (TypeError, ValueError, OverflowError):
                 continue
-            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).astimezone(UTC)
-        return datetime.now(UTC)
+        return now
 
     @classmethod
     def parse_rss(cls, xml_text: str, source_name: str, limit: int | None = None) -> list[Post]:

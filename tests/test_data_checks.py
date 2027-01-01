@@ -145,6 +145,22 @@ def test_gold_must_have_one_row_per_candle():
     assert (result["status"], result["violations"], result["examined"]) == ("error", 1, 2)
 
 
+def test_headlines_tagged_with_an_asset_they_do_not_name_are_corrected(tmp_path):
+    path = tmp_path / "old.duckdb"
+    posts = [
+        _post("sol", title="Solana ETF sees record inflows"),
+        _post("both", title="Solana outpaces Bitcoin"),
+        _post("none", title="Fees fall again"),
+        _post("btc", title="Bitcoin slides"),
+    ]
+    with MarketWarehouse(db_path=path) as warehouse:
+        warehouse.upsert_social_sentiment(pl.DataFrame(posts, infer_schema_length=None))
+
+    with MarketWarehouse(db_path=path) as warehouse:
+        assets = dict(warehouse.conn.execute("SELECT post_id, asset_ticker FROM silver_social_sentiment").fetchall())
+    assert assets == {"sol": "SOLUSDT", "both": "BTCUSDT", "none": "BTCUSDT", "btc": "BTCUSDT"}
+
+
 def test_run_history_from_before_the_checks_is_upgraded(tmp_path):
     path = tmp_path / "old.duckdb"
     with MarketWarehouse(db_path=path) as warehouse:
