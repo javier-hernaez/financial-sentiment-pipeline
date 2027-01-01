@@ -15,7 +15,6 @@ const base = (path: React.ReactNode, viewBox = '0 0 16 16') =>
 export const IconSearch = base(<><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></>);
 export const IconMoon = base(<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" />);
 export const IconSun = base(<><circle cx="8" cy="8" r="3" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" /></>);
-export const IconExternal = base(<path d="M6 3h7v7M13 3 4 12" />);
 export const IconCheck = base(<path d="m3 8.5 3 3 7-7" />);
 export const IconX = base(<path d="m4 4 8 8M12 4l-8 8" />);
 export const IconPlay = base(<path d="M5 3.5v9l7-4.5z" />);
