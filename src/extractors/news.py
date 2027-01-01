@@ -55,11 +55,15 @@ DATE_TAGS = (
 
 
 def detect_asset_ticker(title: str, text: str = "") -> str:
-    """Classifies which crypto asset the post/headline pertains to, or 'ALL' for macro/general market news."""
-    combined = f"{title} {text}".lower()
-    for ticker, pattern in ASSET_PATTERNS:
-        if pattern.search(combined):
-            return ticker
+    """
+    Classifies which crypto asset the post/headline pertains to, or 'ALL' for macro/general market news.
+    The headline decides, and the article only when the headline names no asset: nearly every article about
+    another asset mentions Bitcoin somewhere. With several in the same text, the first one named wins.
+    """
+    for part in (title, text):
+        mentions = [(m.start(), ticker) for ticker, pattern in ASSET_PATTERNS if (m := pattern.search(part.lower()))]
+        if mentions:
+            return min(mentions)[1]
     return "ALL"
 
 

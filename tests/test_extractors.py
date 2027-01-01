@@ -24,6 +24,19 @@ def test_social_detect_asset_ticker():
     assert extractor.detect_asset_ticker("General crypto market overview today") == "ALL"
 
 
+@pytest.mark.parametrize(
+    "title, text, asset",
+    [
+        ("Solana ETF sees record inflows", "Bitcoin funds lost money the same day", "SOLUSDT"),
+        ("Ethereum outpaces Bitcoin this week", "", "ETHUSDT"),
+        ("Bitcoin and Solana slide", "", "BTCUSDT"),
+        ("Fees fall again", "Solana validators voted for it, as Bitcoin miners did", "SOLUSDT"),
+    ],
+)
+def test_the_headline_decides_the_asset(title, text, asset):
+    assert NewsExtractor.detect_asset_ticker(title, text) == asset
+
+
 @pytest.mark.network
 @pytest.mark.asyncio
 async def test_binance_extractor_live():

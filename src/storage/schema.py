@@ -1,5 +1,7 @@
 """DuckDB schema: Silver tables, the run log and the Gold view. Every statement is idempotent."""
 
+from ..extractors.news import ASSET_PATTERNS
+
 SILVER_MARKET_PRICES = """
     CREATE TABLE IF NOT EXISTS silver_market_prices (
         source VARCHAR,
@@ -93,6 +95,16 @@ MIGRATIONS = (
     "ALTER TABLE pipeline_runs ADD COLUMN IF NOT EXISTS failed_checks VARCHAR",
 )
 
+# Earlier versions tagged as Bitcoin any story that mentioned it, whatever asset its headline named
+RETAG_HEADLINES = tuple(
+    f"""
+    UPDATE silver_social_sentiment SET asset_ticker = '{ticker}'
+    WHERE asset_ticker <> '{ticker}' AND regexp_matches(lower(title), '{pattern.pattern}')
+    {" ".join(f"AND NOT regexp_matches(lower(title), '{other.pattern}')" for t, other in ASSET_PATTERNS if t != ticker)}
+    """  # noqa: S608
+    for ticker, pattern in ASSET_PATTERNS
+)
+
 # Mentions are grouped per hour before the join, so each candle meets a couple of rows instead of every
 # post, and a filter on asset_ticker reaches the market table. A post tagged 'ALL' (or untagged) is market
 # wide news and counts for every asset in that hour.
@@ -175,5 +187,6 @@ DDL = (
     SILVER_FEAR_GREED,
     PIPELINE_RUNS,
     *MIGRATIONS,
+    *RETAG_HEADLINES,
     GOLD_HOURLY_MARKET_SENTIMENT,
 )
