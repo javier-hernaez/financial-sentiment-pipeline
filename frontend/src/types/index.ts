@@ -20,13 +20,6 @@ export interface GoldRecord {
   price_return_pct?: number;
 }
 
-export interface SystemMetrics {
-  duckdb_size_kb: number;
-  bronze: { total_files: number; market_files: number; social_files: number; total_size_kb: number };
-  silver: { market_rows: number; social_rows: number };
-  gold: { total_rows: number; symbols: string[] };
-}
-
 export interface Diagnostics {
   binance: { status: number; latency_ms: number; error?: string };
   finbert?: { status: string; model?: string; engine_mode?: string; device?: string; error?: string };
