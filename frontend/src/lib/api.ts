@@ -10,7 +10,6 @@ import {
   ProjectQuality,
   Stage,
   StageAccepted,
-  SystemMetrics,
   TableDataResponse,
 } from '@/types';
 
@@ -59,7 +58,6 @@ function post<T>(path: string, body: unknown): Promise<T> {
   }).then((r) => handle<T>(r));
 }
 
-export const fetchMetrics = (signal?: AbortSignal) => get<SystemMetrics>('/admin/metrics', signal);
 export const fetchDiagnostics = (signal?: AbortSignal) => get<Diagnostics>('/admin/diagnostics', signal);
 export const fetchLineage = (signal?: AbortSignal) => get<Lineage>('/admin/lineage', signal);
 export const fetchQuality = (signal?: AbortSignal) => get<ProjectQuality>('/project/quality', signal);
