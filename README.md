@@ -108,7 +108,7 @@ La API y el servidor de Next.js leen el mismo `.env`.
 
 Para arrancar, doble clic en `start.bat` o `.\start.ps1` en Windows. Con Docker (28 o posterior), `docker compose up`; en Linux, `data` tiene que ser del usuario 1000. La web queda en `http://localhost:3000` y la API, con su Swagger, en `http://localhost:8080/docs`.
 
-Con `PIPELINE_SCHEDULE_MINUTES` la propia API ejecuta el pipeline completo cada tantos minutos, activo tras activo y con las últimas `PIPELINE_SCHEDULE_HOURS` horas de velas (24 por defecto). El `docker-compose.yml` lo deja en 60, una vez por hora. Si al llegar la hora hay otra ejecución en marcha, esa vuelta se salta. Vale `0` por defecto, desactivado.
+Con `PIPELINE_SCHEDULE_MINUTES` la propia API ejecuta el pipeline completo cada tantos minutos, activo tras activo y con las últimas `PIPELINE_SCHEDULE_HOURS` horas de velas (24 por defecto). Si una parada deja un hueco más largo, pide también lo que falta: hasta 1000 velas y una semana de noticias. El `docker-compose.yml` lo deja en 60, una vez por hora. Si al llegar la hora hay otra ejecución en marcha, esa vuelta se salta. Vale `0` por defecto, desactivado.
 
 El pipeline también se puede lanzar desde la línea de comandos, con la API parada:
 

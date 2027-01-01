@@ -218,6 +218,21 @@ def test_signals_stay_empty_for_an_hour_without_sentiment():
     assert out[1]["sentiment_momentum"] is None
 
 
+def test_a_gap_in_the_candles_is_not_the_previous_hour():
+    df = pl.DataFrame(
+        {
+            "timestamp_hour": ["2026-01-01 00:00:00", "2026-01-01 01:00:00", "2026-01-03 09:00:00"],
+            "asset_ticker": ["BTCUSDT"] * 3,
+            "open_price": [100.0] * 3,
+            "close_price": [101.0, 103.0, 99.0],
+            "avg_hourly_sentiment": [0.1, 0.3, -0.5],
+        }
+    )
+    out = QuantSignalsEngine.calculate_signals(df).sort("timestamp_hour")
+    assert out["sentiment_momentum"].to_list() == [None, pytest.approx(0.2), None]
+    assert out["realized_volatility"].to_list() == [None, pytest.approx(1.414, abs=0.01), None]
+
+
 def test_volatility_is_not_invented_before_there_is_data():
     # The first hours used to report a made-up 0.5
     df = pl.DataFrame(

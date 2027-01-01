@@ -1,5 +1,7 @@
 """Unit tests for extractors and cleaners."""
 
+from datetime import UTC, datetime, timedelta
+
 import httpx
 import pytest
 
@@ -22,6 +24,19 @@ def test_social_detect_asset_ticker():
     assert extractor.detect_asset_ticker("Ethereum ETF approved today") == "ETHUSDT"
     assert extractor.detect_asset_ticker("Solana TPS hits new all time high") == "SOLUSDT"
     assert extractor.detect_asset_ticker("General crypto market overview today") == "ALL"
+
+
+@pytest.mark.parametrize(
+    "title, text, asset",
+    [
+        ("Solana ETF sees record inflows", "Bitcoin funds lost money the same day", "SOLUSDT"),
+        ("Ethereum outpaces Bitcoin this week", "", "ETHUSDT"),
+        ("Bitcoin and Solana slide", "", "BTCUSDT"),
+        ("Fees fall again", "Solana validators voted for it, as Bitcoin miners did", "SOLUSDT"),
+    ],
+)
+def test_the_headline_decides_the_asset(title, text, asset):
+    assert NewsExtractor.detect_asset_ticker(title, text) == asset
 
 
 @pytest.mark.network
@@ -141,6 +156,16 @@ def test_deduplicate_counts_one_story_once_and_keeps_the_first():
     ]
 
     assert [p["post_id"] for p in NewsExtractor.deduplicate(posts)] == ["coindesk_1", "decrypt_1"]
+
+
+@pytest.mark.parametrize("date", ["Sat, 01 Jan 2050 10:00:00 GMT", "0001-01-01T00:00:00+14:00", "not a date"])
+def test_an_impossible_publication_date_counts_as_now(date):
+    feed = f"<rss><channel><item><guid>1</guid><title>Bitcoin</title><pubDate>{date}</pubDate></item></channel></rss>"
+    before = datetime.now(UTC)
+
+    published = datetime.fromisoformat(NewsExtractor.parse_rss(feed, "decrypt")[0]["created_utc"])
+
+    assert before - timedelta(seconds=1) <= published <= datetime.now(UTC)
 
 
 @pytest.mark.parametrize("hours, windows", [(24, 1), (72, 4), (168, 8), (100000, 31)])

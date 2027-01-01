@@ -13,8 +13,9 @@ class QuantSignalsEngine:
         """
         Enriches the Gold dataset with, per asset and newest hour first:
         - price_return_pct: return of the hour, null without a valid open price.
-        - realized_volatility: rolling deviation of returns, null until there are two hours to compare.
+        - realized_volatility: deviation of the returns of the last hours, null until there are two to compare.
         - sentiment_momentum: change in mean sentiment against the prior hour, null unless both hours have one.
+          After a gap in the candles the row above is not the prior hour, so there is no change to speak of.
         - alpha_signal: the first matching rule below, null for an hour without sentiment.
         """
         if gold_df.is_empty():
@@ -25,14 +26,20 @@ class QuantSignalsEngine:
             .then((pl.col("close_price") - pl.col("open_price")) / pl.col("open_price") * 100.0)
             .alias("price_return_pct")
         )
-        df = df.with_columns(
-            pl.col("price_return_pct")
-            .rolling_std(window_size=VOLATILITY_WINDOW_HOURS, min_samples=2)
-            .over("asset_ticker")
-            .alias("realized_volatility"),
-            (pl.col("avg_hourly_sentiment") - pl.col("avg_hourly_sentiment").shift(1).over("asset_ticker")).alias(
-                "sentiment_momentum"
-            ),
+        hour = pl.col("timestamp_hour").str.to_datetime("%Y-%m-%d %H:%M:%S")
+        sentiment = pl.col("avg_hourly_sentiment")
+        df = (
+            df.with_columns(hour.alias("_hour"))
+            .with_columns(
+                pl.col("price_return_pct")
+                .rolling_std_by("_hour", window_size=f"{VOLATILITY_WINDOW_HOURS}h", min_samples=2)
+                .over("asset_ticker")
+                .alias("realized_volatility"),
+                pl.when(pl.col("_hour").diff().over("asset_ticker") == pl.duration(hours=1))
+                .then(sentiment - sentiment.shift(1).over("asset_ticker"))
+                .alias("sentiment_momentum"),
+            )
+            .drop("_hour")
         )
 
         ret = pl.col("price_return_pct")
